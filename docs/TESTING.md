@@ -27,3 +27,7 @@ The Phase 0 commands above describe the historical starter. Phase 01 uses TypeSc
 ## Phase 03
 
 `npm test` now runs 42 foundation, movement, multiplayer and loot tests. `npm run test:network` extends the real socket test with far-pickup rejection, duplicate pickup prevention, private inventory snapshots and synchronized drop. Full `npm ci && npm run verify && npm audit` with both servers stopped. Follow [Phase 03 manual acceptance](PHASE_03.md). Phase 02 was subsequently verified locally and merged with successful CI.
+
+## Phase 04
+
+Existing test command includes added survival cases in `tests/multiplayer.test.mjs`; the real network test now covers authorized consumption, rejecting invalid requests, synchronized vitals and sprint stamina. Run `npm ci && npm run verify && npm audit` before [Phase 04 manual acceptance](PHASE_04.md). Phase 03 was verified and merged with successful CI.

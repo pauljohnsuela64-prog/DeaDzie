@@ -1,10 +1,11 @@
-import {advance, blocked, type Vec} from './world.ts';
+import {blocked, type Vec} from './world.ts';
 import {LootState,type LootView,type Stack} from './loot.ts';
+import {freshVitals,stepSurvivor,consumableEffect,type Vitals} from './survival.ts';
 export const MAX_PLAYERS=4;
 export const TICK_MS=50;
 export const INPUT_TIMEOUT_MS=300;
 export type Input={x:number;z:number;sprint:boolean};
-export type PlayerView=Vec & {id:string;name:string;facing:number;moving:boolean;sprinting:boolean};
+export type PlayerView=Vec & {id:string;name:string;facing:number;moving:boolean;sprinting:boolean;vitals:Vitals};
 export type WorldView={players:PlayerView[];loot:LootView[];inventory:Stack[]};
 const IDLE:Input={x:0,z:0,sprint:false};
 export const SPAWNS:readonly Vec[]=[{x:0,z:13},{x:0,z:-9},{x:18,z:0},{x:-21,z:0},{x:5,z:18},{x:-5,z:-14},{x:18,z:17},{x:-18,z:16}];
@@ -31,14 +32,20 @@ export class World {
     const candidates=free.length?free:Array.from({length:121},(_,i)=>({x:(i%11-5)*5,z:(Math.floor(i/11)-5)*5})).filter(p=>!blocked(p)&&[...this.players.values()].every(o=>Math.hypot(p.x-o.view.x,p.z-o.view.z)>2));
     const p=candidates[Math.min(candidates.length-1,Math.max(0,Math.floor(this.random()*candidates.length)))];
     if(!p)throw new Error('No safe spawn');
-    const view={...p,id,name:cleanName(name),facing:0,moving:false,sprinting:false};
-    this.players.set(id,{view,input:IDLE,lastInput:this.now});this.loot.join(id);return {...view};
+    const view={...p,id,name:cleanName(name),facing:0,moving:false,sprinting:false,vitals:freshVitals()};
+    this.players.set(id,{view,input:IDLE,lastInput:this.now});this.loot.join(id);return {...view,vitals:{...view.vitals}};
   }
   leave(id:string){this.players.delete(id);this.loot.leave(id);}
-  pickup(id:string,raw:unknown){const p=this.players.get(id);return !!p&&this.loot.pickup(id,p.view,raw);}
-  drop(id:string,raw:unknown){const p=this.players.get(id);return !!p&&this.loot.drop(id,p.view,raw);}
+  pickup(id:string,raw:unknown){const p=this.players.get(id);return !!p&&p.view.vitals.health>0&&this.loot.pickup(id,p.view,raw);}
+  drop(id:string,raw:unknown){const p=this.players.get(id);return !!p&&p.view.vitals.health>0&&this.loot.drop(id,p.view,raw);}
+  consume(id:string,raw:unknown):boolean{
+    const p=this.players.get(id);if(!p)return false;
+    const next=consumableEffect(p.view.vitals,raw);
+    if(!next||!this.loot.consume(id,raw))return false;
+    p.view.vitals=next;return true;
+  }
   input(id:string,raw:unknown):boolean {
-    const p=this.players.get(id),input=parseInput(raw);if(!p||!input)return false;
+    const p=this.players.get(id),input=parseInput(raw);if(!p||!input||p.view.vitals.health<=0)return false;
     p.input=input;p.lastInput=this.now;return true;
   }
   tick(elapsed=TICK_MS){
@@ -47,10 +54,9 @@ export class World {
     this.now+=Number.isFinite(elapsed)?Math.max(0,elapsed):0;
     for(const p of this.players.values()){
       const i=this.now-p.lastInput>INPUT_TIMEOUT_MS?IDLE:p.input;
-      const pos=advance(p.view,i,i.sprint,ms/1000);
-      const moving=Math.hypot(pos.x-p.view.x,pos.z-p.view.z)>.0001;
-      p.view={...p.view,...pos,moving,sprinting:moving&&i.sprint,facing:moving?Math.atan2(-i.x,-i.z):p.view.facing};
+      const step=stepSurvivor(p.view.vitals,p.view,i,i.sprint,ms/1000);
+      p.view={...p.view,...step.position,vitals:step.vitals,moving:step.moving,sprinting:step.sprinting,facing:step.moving?Math.atan2(-i.x,-i.z):p.view.facing};
     }
   }
-  snapshot(id?:string):WorldView{return {players:[...this.players.values()].map(p=>({...p.view})),loot:this.loot.snapshot(),inventory:id?this.loot.inventory(id):[]};}
+  snapshot(id?:string):WorldView{return {players:[...this.players.values()].map(p=>({...p.view,vitals:{...p.view.vitals}})),loot:this.loot.snapshot(),inventory:id?this.loot.inventory(id):[]};}
 }
