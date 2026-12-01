@@ -1,0 +1,15 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { createPreview } from '../scripts/preview.mjs';
+const server = createPreview();
+let origin;
+before(async () => {server.listen(0,'127.0.0.1'); await once(server,'listening'); origin=`http://127.0.0.1:${server.address().port}`;});
+after(async () => {await new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()));});
+test('landing page identifies Phase 0', async()=>{const r=await fetch(origin); assert.equal(r.status,200); assert.match(r.headers.get('content-type'),/text\/html/); assert.match(await r.text(),/DeaDzie[\s\S]*Phase 0/);});
+test('stylesheet loads', async()=>{const r=await fetch(origin+'/style.css'); assert.equal(r.status,200); assert.match(r.headers.get('content-type'),/text\/css/); assert.ok((await r.text()).includes('color-scheme'));});
+test('health endpoint reports phase', async()=>{const r=await fetch(origin+'/health'); assert.equal(r.status,200); assert.deepEqual(await r.json(),{status:'ok',project:'DeaDzie',phase:0});});
+test('unknown paths not exposed', async()=>{const r=await fetch(origin+'/package.json'); assert.equal(r.status,404);});
+test('unsupported methods rejected', async()=>{const r=await fetch(origin+'/health',{method:'POST'}); assert.equal(r.status,405);});
+test('required documents exist',async()=>{for(const file of ['ROADMAP','GAME_DESIGN','ARCHITECTURE','PROGRESS','TESTING','ASSET_LICENSES']){assert.ok((await readFile(new URL(`../docs/${file}.md`,import.meta.url),'utf8')).length>50);}});

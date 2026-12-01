@@ -1,0 +1,15 @@
+{
+  "name": "deadzie",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "node scripts/preview.mjs",
+    "check": "node --check scripts/preview.mjs && node --check scripts/build.mjs && node --check tests/foundation.test.mjs",
+    "test": "node --test tests/foundation.test.mjs",
+    "build": "node scripts/build.mjs",
+    "verify": "npm run check && npm test && npm run build"
+  }
+}
