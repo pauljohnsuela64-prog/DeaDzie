@@ -1,3 +1,4 @@
+import {WorldClock,DEFAULT_CYCLE,type CycleConfig,type ClockView} from './clock.ts';
 import {blocked, type Vec} from './world.ts';
 import {LootState,type LootView,type Stack} from './loot.ts';
 import {freshVitals,stepSurvivor,consumableEffect,type Vitals} from './survival.ts';
@@ -7,7 +8,7 @@ export const TICK_MS=50;
 export const INPUT_TIMEOUT_MS=300;
 export type Input={x:number;z:number;sprint:boolean};
 export type PlayerView=Vec & {id:string;name:string;facing:number;moving:boolean;sprinting:boolean;vitals:Vitals;equipped:Weapon;kills:number;attackCooldown:number};
-export type WorldView={players:PlayerView[];loot:LootView[];inventory:Stack[];zombies:ZombieView[];safeSeconds:number};
+export type WorldView={players:PlayerView[];loot:LootView[];inventory:Stack[];zombies:ZombieView[];safeSeconds:number;clock:ClockView};
 const IDLE:Input={x:0,z:0,sprint:false};
 export const SPAWNS:readonly Vec[]=[{x:0,z:13},{x:0,z:-9},{x:18,z:0},{x:-21,z:0},{x:5,z:18},{x:-5,z:-14},{x:18,z:17},{x:-18,z:16}];
 export function cleanName(value:unknown):string {
@@ -26,7 +27,8 @@ export class World {
   private random:()=>number;
   private loot:LootState;
   private combat:CombatState;
-  constructor(random:()=>number=Math.random,combat:CombatState=new CombatState()){this.random=random;this.loot=new LootState(random);this.combat=combat;}
+ private clock:WorldClock;
+  constructor(random:()=>number=Math.random,combat:CombatState=new CombatState(),cycle:CycleConfig=DEFAULT_CYCLE){this.random=random;this.loot=new LootState(random);this.combat=combat;this.clock=new WorldClock(cycle);}
   join(id:string,name:unknown):PlayerView {
     if(this.players.has(id)||this.players.size>=MAX_PLAYERS)throw new Error('Room full or duplicate player');
     const free=SPAWNS.filter(p=>!blocked(p)&&[...this.players.values()].every(o=>Math.hypot(p.x-o.view.x,p.z-o.view.z)>2));
@@ -61,8 +63,11 @@ export class World {
       const step=stepSurvivor(p.view.vitals,p.view,i,i.sprint,ms/1000);
       p.view={...p.view,...step.position,vitals:step.vitals,moving:step.moving,sprinting:step.sprinting,facing:step.moving?Math.atan2(-i.x,-i.z):p.view.facing};
     }
-    this.combat.tick([...this.players.values()].map(p=>p.view),ms/1000);
+    const combatants=[...this.players.values()].map(p=>p.view);
+    const clock=this.clock.tick(ms/1000);
+    this.combat.setNight(clock.period==='night',combatants);
+    this.combat.tick(combatants,ms/1000);
     for(const p of this.players.values())if(p.view.vitals.health<=0){p.view.moving=false;p.view.sprinting=false;}
   }
-  snapshot(id?:string):WorldView{return {players:[...this.players.values()].map(p=>({...p.view,vitals:{...p.view.vitals}})),loot:this.loot.snapshot(),inventory:id?this.loot.inventory(id):[],zombies:this.combat.snapshot(),safeSeconds:this.combat.safeSeconds};}
+  snapshot(id?:string):WorldView{return {players:[...this.players.values()].map(p=>({...p.view,vitals:{...p.view.vitals}})),loot:this.loot.snapshot(),inventory:id?this.loot.inventory(id):[],zombies:this.combat.snapshot(),safeSeconds:this.combat.safeSeconds,clock:this.clock.snapshot()};}
 }

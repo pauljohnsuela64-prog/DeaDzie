@@ -35,3 +35,7 @@ Existing test command includes added survival cases in `tests/multiplayer.test.m
 ## Phase 05
 
 `npm test` includes 15 new combat cases in the existing simulation suite (72 total including foundation). `npm run test:network` covers synchronized zombies, rejected forged attacks and unowned equipment, and a valid attack cooldown in addition to earlier coverage. Combat kills and ammunition consumption are tested in the shared simulation. Run `npm ci && npm run verify && npm audit` and the [Phase 05 acceptance checklist](PHASE_05.md).
+
+## Phase 06
+
+Run `npm ci && npm run verify && npm audit` (84 foundation/simulation tests and 2 WebSocket integration tests expected). Tests exercise the clock boundaries, night population, attack modifiers, dawn retreat and synchronized rooms. Use the accelerated cycle documented in [Phase 06](PHASE_06.md) for manual acceptance; normal cycle remains seven minutes day, three minutes night.
