@@ -8,7 +8,7 @@ import {Client} from '@colyseus/sdk';
 async function freePort(){const s=createServer();await new Promise((r,j)=>{s.once('error',j);s.listen(0,'127.0.0.1',r);});const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 async function waitFor(fn,ms=5000){const end=Date.now()+ms;while(Date.now()<end){const value=fn();if(value)return value;await delay(30);}throw new Error('Timed out waiting for multiplayer event');}
 test('real WebSocket rooms: create, join, loot, drop, consume, combat, move, capacity, isolate and leave',{timeout:35000},async()=>{
- const port=await freePort();const child=spawn(process.execPath,['--experimental-strip-types','apps/server/src/index.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port)},stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',v=>output+=v);child.stderr.on('data',v=>output+=v);
+ const port=await freePort();const child=spawn(process.execPath,['--experimental-strip-types','apps/server/src/index.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DEADZIE_DAY_SECONDS:'420',DEADZIE_NIGHT_SECONDS:'180'},stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',v=>output+=v);child.stderr.on('data',v=>output+=v);
  const rooms=[];
  try{
   await waitFor(()=>output.includes('DEADZIE_READY')||child.exitCode!==null,10000);assert.equal(child.exitCode,null,output);
@@ -51,5 +51,21 @@ test('real WebSocket rooms: create, join, loot, drop, consume, combat, move, cap
   for(const name of ['Charlie','Delta']){const r=await c.joinById(a.roomId,{name});rooms.push(r);r.onMessage('world',()=>{});}
   await waitFor(()=>wa?.players.length===4);await assert.rejects(c.joinById(a.roomId,{name:'Extra'}));await assert.rejects(c.joinById('missing-room',{name:'Extra'}));
   await b.leave();rooms.splice(rooms.indexOf(b),1);await waitFor(()=>wa?.players.length===3);assert.ok(!wa.players.some(q=>q.id===b.sessionId));
+ }finally{await Promise.allSettled(rooms.map(r=>r.leave()));child.kill();}
+});
+
+test('real WebSocket rooms synchronize dusk, night reinforcements and dawn',{timeout:35000},async()=>{
+ const port=await freePort();const child=spawn(process.execPath,['--experimental-strip-types','apps/server/src/index.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DEADZIE_DAY_SECONDS:'4',DEADZIE_NIGHT_SECONDS:'3'},stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',v=>output+=v);child.stderr.on('data',v=>output+=v);
+ const rooms=[];
+ try{
+  await waitFor(()=>output.includes('DEADZIE_READY')||child.exitCode!==null,10000);assert.equal(child.exitCode,null,output);
+  const c=new Client(`http://127.0.0.1:${port}`);const a=await c.create('survival',{name:'Alpha'});rooms.push(a);let wa;a.onMessage('world',v=>wa=v);
+  const b=await c.joinById(a.roomId,{name:'Bravo'});rooms.push(b);let wb;b.onMessage('world',v=>wb=v);
+  await waitFor(()=>wa?.players.length===2&&wb?.players.length===2);
+  assert.equal(wa.clock.daySeconds,4);assert.equal(wb.clock.nightSeconds,3);
+  await waitFor(()=>wa?.clock.period==='night'&&wb?.clock.period==='night',9000);
+  assert.equal(wa.clock.day,wb.clock.day);assert.ok(wa.zombies.length>6);assert.deepEqual(wa.zombies.map(z=>z.id),wb.zombies.map(z=>z.id));
+  const other=await c.create('survival',{name:'Other'});rooms.push(other);let wo;other.onMessage('world',v=>wo=v);await waitFor(()=>wo?.clock);assert.equal(wo.clock.day,1);assert.equal(wo.clock.period,'day');assert.equal(wo.zombies.length,6);
+  await waitFor(()=>wa?.clock.day===2&&wa?.clock.period==='day'&&wb?.clock.day===2&&wb?.clock.period==='day',10000);assert.equal(wa.zombies.length,6);assert.equal(wb.zombies.length,6);
  }finally{await Promise.allSettled(rooms.map(r=>r.leave()));child.kill();}
 });

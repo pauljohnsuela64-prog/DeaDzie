@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-test('HTML identifies phase and mounts client',async()=>{const s=await readFile(new URL('../apps/client/index.html',import.meta.url),'utf8');assert.match(s,/DeaDzie \| Phase 05/);assert.match(s,/id="root"/);assert.match(s,/\/src\/main.tsx/);});
+test('HTML identifies phase and mounts client',async()=>{const s=await readFile(new URL('../apps/client/index.html',import.meta.url),'utf8');assert.match(s,/DeaDzie \| Phase 06/);assert.match(s,/id="root"/);assert.match(s,/\/src\/main.tsx/);});
 test('responsive stylesheet exists',async()=>{const s=await readFile(new URL('../apps/client/style.css',import.meta.url),'utf8');assert.match(s,/color-scheme/);assert.match(s,/@media/);});
-test('required documents exist',async()=>{for(const file of ['ROADMAP','GAME_DESIGN','ARCHITECTURE','PROGRESS','TESTING','ASSET_LICENSES','PHASE_01','PHASE_02','PHASE_03','PHASE_04','PHASE_05'])assert.ok((await readFile(new URL(`../docs/${file}.md`,import.meta.url),'utf8')).length>50);});
+test('required documents exist',async()=>{for(const file of ['ROADMAP','GAME_DESIGN','ARCHITECTURE','PROGRESS','TESTING','ASSET_LICENSES','PHASE_01','PHASE_02','PHASE_03','PHASE_04','PHASE_05','PHASE_06'])assert.ok((await readFile(new URL(`../docs/${file}.md`,import.meta.url),'utf8')).length>50);});

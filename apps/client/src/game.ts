@@ -1,10 +1,11 @@
+import {WorldClock,cycleConfig,daylight,type ClockView} from '../../../packages/shared/src/clock.ts';
 import * as T from 'three';
 import {movement,OBSTACLES,BUILDINGS,SPAWN,type Obstacle} from '../../../packages/shared/src/world.ts';
 import {LootState,ITEMS,nearestLoot,type LootView,type Stack,type ItemId} from '../../../packages/shared/src/loot.ts';
 import {freshVitals,stepSurvivor,consumableEffect,type Vitals} from '../../../packages/shared/src/survival.ts';
 import {CombatState,WEAPONS,ZOMBIES,hasWeapon,nearestTarget,type Combatant,type Weapon,type ZombieView} from '../../../packages/shared/src/combat.ts';
 import type {Session} from './network';
-export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean;inventory:Stack[];vitals:Vitals;nearby?:LootView;equipped:Weapon;kills:number;attackCooldown:number;zombieCount:number;safeSeconds:number;target?:ZombieView};
+export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean;inventory:Stack[];vitals:Vitals;nearby?:LootView;equipped:Weapon;kills:number;attackCooldown:number;zombieCount:number;safeSeconds:number;clock:ClockView;target?:ZombieView};
 export type GameHandle={reset:()=>void;drop:(item:ItemId)=>void;consume:(item:ItemId)=>void;equip:(item:Weapon)=>void;attack:()=>void;dispose:()=>void};
 const material=(color:number)=>new T.MeshStandardMaterial({color,roughness:1});
 export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError:(s:string)=>void,session?:Session):GameHandle{
@@ -15,7 +16,8 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Game scene: focus to use keyboard controls');host.append(canvas);
   const scene=new T.Scene();scene.background=new T.Color(0xa5b6aa);scene.fog=new T.Fog(0xa5b6aa,33,92);
   const camera=new T.PerspectiveCamera(57,1,.1,110);
-  scene.add(new T.HemisphereLight(0xe8f0db,0x424c37,2.1));
+  const ambient=new T.HemisphereLight(0xe8f0db,0x424c37,2.1);scene.add(ambient);
+  const daySky=new T.Color(0xa5b6aa),nightSky=new T.Color(0x17243c),sky=new T.Color();
   const sun=new T.DirectionalLight(0xffe2b4,2.7);sun.position.set(-18,30,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:90});sun.shadow.normalBias=.035;scene.add(sun);
   const mats={grass:material(0x71805a),road:material(0x777b70),dirt:material(0x91866b),concrete:material(0x999688),wall:material(0x727c65),roof:material(0x464c43),door:material(0x554b39),glass:material(0x344b4c),wood:material(0x69513b),leaves:material(0x435d3c),leaves2:material(0x546b42),crate:material(0x91744d),coat:material(0x6b7257),pants:material(0x353a35),skin:material(0xd2ab88),boots:material(0x292c28),accent:material(0xc5b17b),walker:material(0x697d40),runner:material(0xa04e3e),infected:material(0x9abf78)};
   function box(parent:T.Object3D,w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material,shadow=true){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
@@ -83,6 +85,9 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
     const entry={model,label,texture,gait:0};others.set(id,entry);return entry;
   }
   const soloCombat=session?undefined:new CombatState();
+  const soloClock=new WorldClock(cycleConfig(import.meta.env.VITE_DAY_SECONDS,import.meta.env.VITE_NIGHT_SECONDS));
+  const waitingClock=new WorldClock().snapshot();
+  const clockNow=()=>session?session.getWorld()?.clock??waitingClock:soloClock.snapshot();
   const soloFighter:Combatant={...SPAWN,id:'local',vitals:freshVitals(),equipped:'fists',kills:0,attackCooldown:0};
   let equipped:Weapon='fists',kills=0,attackCooldown=0;
   const zombieNow=()=>session?session.getWorld()?.zombies??[]:soloCombat?.snapshot()??[];
@@ -111,7 +116,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
     if(session)session.consume(item);else{const next=consumableEffect(vitals,item);if(next&&soloLoot?.consume('local',item))vitals=next;}canvas.focus({preventScroll:true});}
   function equip(item:Weapon){if(vitals.health<=0||(session&&!hasSpawn))return;if(session)session.equip(item);else if(soloCombat?.equip(soloFighter,item,bagNow()))equipped=soloFighter.equipped;canvas.focus({preventScroll:true});}
   function attack(){if(vitals.health<=0||(session&&!hasSpawn))return;if(session)session.attack();else{Object.assign(soloFighter,position,{vitals});soloCombat?.attack(soloFighter,bagNow(),()=>soloLoot?.spend('local','shell')??false);equipped=soloFighter.equipped;kills=soloFighter.kills;attackCooldown=soloFighter.attackCooldown;}canvas.focus({preventScroll:true});}
-  function combatSnapshot(){const zombies=zombieNow();return {equipped,kills,attackCooldown,zombieCount:zombies.length,safeSeconds:session?session.getWorld()?.safeSeconds??0:soloCombat?.safeSeconds??0,target:vitals.health>0?nearestTarget(position,zombies,equipped):undefined};}
+  function combatSnapshot(){const zombies=zombieNow();return {clock:clockNow(),equipped,kills,attackCooldown,zombieCount:zombies.length,safeSeconds:session?session.getWorld()?.safeSeconds??0:soloCombat?.safeSeconds??0,target:vitals.health>0?nearestTarget(position,zombies,equipped):undefined};}
   function reset(){if(session||vitals.health<=0)return;position={...SPAWN};yaw=0;facing=0;gait=0;keys.clear();onState({x:position.x,z:position.z,moving:false,sprinting:false,inventory:bagNow(),vitals:{...vitals},nearby:nearestLoot(position,lootNow()),...combatSnapshot()});canvas.focus({preventScroll:true});}
   function down(e:KeyboardEvent){if(!supported.has(e.code)||document.activeElement!==canvas||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(e.code==='KeyR'&&!e.repeat){reset();return;}if(e.code==='Space'){if(!e.repeat)attack();return;}if(e.code==='KeyF'){if(!e.repeat)collect();return;}keys.add(e.code);}
   function up(e:KeyboardEvent){keys.delete(e.code);}
@@ -142,7 +147,11 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
       }
       for(const id of others.keys())if(!seen.has(id))removeOther(id);
       if(!hasSpawn){moving=false;sprint=false;}
-    }else{const step=stepSurvivor(vitals,position,dir,sprint,dt);vitals=step.vitals;moving=step.moving;sprint=step.sprinting;position=step.position;if(moving)facing=Math.atan2(-dir.x,-dir.z);Object.assign(soloFighter,position,{vitals});soloCombat?.tick([soloFighter],dt);equipped=soloFighter.equipped;kills=soloFighter.kills;attackCooldown=soloFighter.attackCooldown;if(vitals.health<=0){moving=false;sprint=false;}}
+    }else{const step=stepSurvivor(vitals,position,dir,sprint,dt);vitals=step.vitals;moving=step.moving;sprint=step.sprinting;position=step.position;if(moving)facing=Math.atan2(-dir.x,-dir.z);Object.assign(soloFighter,position,{vitals});const clock=soloClock.tick(dt);soloCombat?.setNight(clock.period==='night',[soloFighter]);soloCombat?.tick([soloFighter],dt);equipped=soloFighter.equipped;kills=soloFighter.kills;attackCooldown=soloFighter.attackCooldown;if(vitals.health<=0){moving=false;sprint=false;}}
+    const light=daylight(clockNow());
+    sky.copy(nightSky).lerp(daySky,light);scene.background=sky;
+    if(scene.fog instanceof T.Fog){scene.fog.color.copy(sky);scene.fog.near=12+21*light;scene.fog.far=40+52*light;}
+    ambient.intensity=.55+1.55*light;sun.intensity=.15+2.55*light;
     syncZombies(zombieNow(),dt);
     const visibleLoot=lootNow();syncLoot(visibleLoot,now);
     if(moving)gait+=dt*(sprint?13:8);else gait=0;

@@ -1,9 +1,10 @@
+import {cycleConfig} from '../../../packages/shared/src/clock.ts';
 import { Server, Room } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { World, MAX_PLAYERS, TICK_MS } from '../../../packages/shared/src/multiplayer.ts';
 class SurvivalRoom extends Room {
   maxClients=MAX_PLAYERS;
-  world=new World();
+  world=new World(Math.random,undefined,cycleConfig(process.env.DEADZIE_DAY_SECONDS,process.env.DEADZIE_NIGHT_SECONDS));
   async onCreate(){
     await this.setPrivate(true);
     this.onMessage('input',(client,message)=>{this.world.input(client.sessionId,message);});

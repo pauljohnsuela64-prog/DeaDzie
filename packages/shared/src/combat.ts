@@ -7,8 +7,11 @@ export const ZOMBIES={walker:{health:50,speed:1.55,damage:8,detect:10,cooldown:1
 export type ZombieKind=keyof typeof ZOMBIES;
 export type ZombieView=Vec & {id:string;kind:ZombieKind;health:number;facing:number;moving:boolean};
 export type Combatant=Vec & {id:string;vitals:Vitals;equipped:Weapon;kills:number;attackCooldown:number};
-type Enemy=ZombieView & {cooldown:number};
+type Enemy=ZombieView & {cooldown:number;nightWave?:boolean};
 export const ATTACK_RANGE=1.35;
+export const NIGHT_MULTIPLIERS={detect:1.4,speed:1.15,damage:1.25} as const;
+export const NIGHT_WAVE_SIZE=6;
+export const NIGHT_SPAWNS:readonly Vec[]=[{x:0,z:-31},{x:30,z:0},{x:-30,z:0},{x:0,z:31},{x:30,z:30},{x:-30,z:30},{x:30,z:-30},{x:-30,z:-30},{x:15,z:31},{x:-15,z:31},{x:15,z:-31},{x:-15,z:-31}];
 export const GRACE_SECONDS=12;
 export const ZOMBIE_SPAWNS:readonly (Vec & {kind:ZombieKind})[]=[{x:-23,z:-23,kind:'walker'},{x:23,z:-17,kind:'runner'},{x:28,z:27,kind:'walker'},{x:-25,z:29,kind:'runner'},{x:0,z:29,kind:'walker'},{x:10,z:-29,kind:'walker'}];
 export const isWeapon=(raw:unknown):raw is Weapon=>typeof raw==='string'&&Object.prototype.hasOwnProperty.call(WEAPONS,raw);
@@ -24,10 +27,23 @@ export function nearestTarget(from:Vec,targets:readonly ZombieView[],weapon:Weap
 export class CombatState{
  private enemies=new Map<string,Enemy>();
  private elapsed=0;
+ private night=false;
+ private wave=0;
  constructor(spawns:readonly (Vec & {kind:ZombieKind})[]=ZOMBIE_SPAWNS,privateGrace=GRACE_SECONDS){this.grace=privateGrace;for(const [i,p] of spawns.entries()){if(blocked(p))continue;const id=`zombie-${i+1}`;this.enemies.set(id,{...p,id,health:ZOMBIES[p.kind].health,facing:0,moving:false,cooldown:0});}}
  private grace:number;
  get safeSeconds(){return Math.max(0,this.grace-this.elapsed);}
- snapshot():ZombieView[]{return [...this.enemies.values()].map(({cooldown:_,...z})=>({...z}));}
+ snapshot():ZombieView[]{return [...this.enemies.values()].map(({cooldown:_,nightWave:__,...z})=>({...z}));}
+ setNight(night:boolean,players:readonly Combatant[]){
+  if(night===this.night)return;
+  this.night=night;
+  if(!night){for(const [id,z] of this.enemies)if(z.nightWave)this.enemies.delete(id);return;}
+  this.wave++;
+  const safe=NIGHT_SPAWNS.filter(p=>!blocked(p)&&players.every(q=>Math.hypot(p.x-q.x,p.z-q.z)>5)&&[...this.enemies.values()].every(q=>Math.hypot(p.x-q.x,p.z-q.z)>2));
+  for(const [i,p] of safe.slice(0,NIGHT_WAVE_SIZE).entries()){
+   const kind:ZombieKind=i<4?'runner':'walker',id=`night-${this.wave}-${i+1}`;
+   this.enemies.set(id,{...p,id,kind,health:ZOMBIES[kind].health,facing:0,moving:false,cooldown:0,nightWave:true});
+  }
+ }
  equip(p:Combatant,raw:unknown,bag:readonly Stack[]):boolean{if(p.vitals.health<=0||!isWeapon(raw)||!hasWeapon(raw,bag))return false;p.equipped=raw;return true;}
  attack(p:Combatant,bag:readonly Stack[],spendShell:()=>boolean):boolean{
   if(p.vitals.health<=0||p.attackCooldown>0||!hasWeapon(p.equipped,bag))return false;
@@ -41,12 +57,12 @@ export class CombatState{
   this.elapsed+=dt;for(const p of players)p.attackCooldown=Math.max(0,p.attackCooldown-dt);
   for(const z of this.enemies.values()){
    z.moving=false;z.cooldown=Math.max(0,z.cooldown-dt);if(this.safeSeconds>0)continue;
-   const spec=ZOMBIES[z.kind];let target:Combatant|undefined,dist:number=spec.detect;
+   const spec=ZOMBIES[z.kind];let target:Combatant|undefined,dist:number=spec.detect*(this.night?NIGHT_MULTIPLIERS.detect:1);
    for(const p of players){const d=Math.hypot(p.x-z.x,p.z-z.z);if(p.vitals.health>0&&d<=dist&&visible(z,p)){target=p;dist=d;}}
    if(!target)continue;
    if(dist>0)z.facing=Math.atan2(z.x-target.x,z.z-target.z);
-   if(dist<=ATTACK_RANGE){if(z.cooldown<=0){target.vitals.health=Math.max(0,target.vitals.health-spec.damage);z.cooldown=spec.cooldown;}continue;}
-   const scale=spec.speed/WALK_SPEED;const dir={x:(target.x-z.x)/dist*scale,z:(target.z-z.z)/dist*scale};
+   if(dist<=ATTACK_RANGE){if(z.cooldown<=0){target.vitals.health=Math.max(0,target.vitals.health-spec.damage*(this.night?NIGHT_MULTIPLIERS.damage:1));z.cooldown=spec.cooldown;}continue;}
+   const scale=spec.speed*(this.night?NIGHT_MULTIPLIERS.speed:1)/WALK_SPEED;const dir={x:(target.x-z.x)/dist*scale,z:(target.z-z.z)/dist*scale};
    const next=advance(z,dir,false,dt);z.moving=Math.hypot(next.x-z.x,next.z-z.z)>.0001;z.x=next.x;z.z=next.z;
   }
  }
