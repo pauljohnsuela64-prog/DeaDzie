@@ -19,3 +19,7 @@ Report errors and fix before moving on. Later phases add gameplay, multiplayer, 
 ## Phase 01 verification
 
 The Phase 0 commands above describe the historical starter. Phase 01 uses TypeScript, Vite and Node tests for shared movement and collision logic. Run `npm install` once for the updated lockfile, then `npm ci` and `npm run verify`. See [Phase 01 manual acceptance](PHASE_01.md). No browser automation yet; run the desktop gameplay checklist.
+
+## Phase 02
+
+`npm test` runs foundation, movement and multiplayer simulation tests. `npm run test:network` starts an isolated game server on a temporary local port and exercises the actual Colyseus SDK: create, join, synchronize movement, isolate rooms, reject fifth and missing-room joins, disconnect. `npm run verify` runs both test suites, type checking and build. See [Phase 02](PHASE_02.md) for browser acceptance. The new integration test has not been executed in the authoring environment (registry unavailable).

@@ -1,9 +1,10 @@
 import * as T from 'three';
 import {advance,movement,OBSTACLES,SPAWN,WORLD_HALF,type Obstacle} from '../../../packages/shared/src/world.ts';
+import type {Session} from './network';
 export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean};
 export type GameHandle={reset:()=>void;dispose:()=>void};
 const material=(color:number)=>new T.MeshStandardMaterial({color,roughness:1});
-export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError:(s:string)=>void):GameHandle{
+export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError:(s:string)=>void,session?:Session):GameHandle{
   const renderer=new T.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -39,18 +40,30 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   OBSTACLES.forEach(obstacle);
   // Low perimeter markers communicate the simulation boundary without blocking the camera.
   for(let i=-32;i<=32;i+=4){for(const [x,z] of [[i,-33.9],[i,33.9],[-33.9,i],[33.9,i]])box(scene,.24,.7,.24,x,.35,z,mats.wood);}
-  const player=new T.Group();scene.add(player);
+  const player=new T.Group();scene.add(player);player.visible=!session;
   box(player,.55,.73,.34,0,1.08,0,mats.coat);box(player,.35,.39,.34,0,1.65,0,mats.skin);box(player,.37,.12,.36,0,1.88,0,mats.pants);
   box(player,.3,.44,.23,0,1.07,.23,mats.wood);
   function limb(x:number,y:number,width:number,height:number,m:T.Material){const g=new T.Group();g.position.set(x,y,0);player.add(g);box(g,width,height,width,0,-height/2,0,m);return g;}
   const legs=[limb(-.15,.73,.22,.62,mats.pants),limb(.15,.73,.22,.62,mats.pants)];
   legs.forEach(l=>box(l,.25,.15,.32,0,-.62,-.05,mats.boots));
   const arms=[limb(-.39,1.38,.18,.56,mats.coat),limb(.39,1.38,.18,.56,mats.coat)];
+  legs.forEach((l,i)=>l.name=`leg-${i}`);arms.forEach((a,i)=>a.name=`arm-${i}`);
+  const others=new Map<string,{model:T.Group;label:T.Sprite;texture:T.CanvasTexture;gait:number}>();
+  function removeOther(id:string){const entry=others.get(id);if(!entry)return;scene.remove(entry.model);entry.texture.dispose();(entry.label.material as T.SpriteMaterial).dispose();others.delete(id);}
+  function addOther(id:string,name:string){
+    const model=player.clone(true);model.visible=true;scene.add(model);
+    const labelCanvas=document.createElement('canvas');labelCanvas.width=256;labelCanvas.height=64;const ctx=labelCanvas.getContext('2d')!;
+    ctx.fillStyle='#18231c';ctx.fillRect(0,0,256,64);ctx.font='bold 24px sans-serif';ctx.fillStyle='#f0e8c5';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,128,32,244);
+    const texture=new T.CanvasTexture(labelCanvas);texture.colorSpace=T.SRGBColorSpace;
+    const label=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:true}));label.position.y=2.35;label.scale.set(2.5,.625,1);model.add(label);
+    const entry={model,label,texture,gait:0};others.set(id,entry);return entry;
+  }
+  let lastSent=0,hasSpawn=false;
   let position={...SPAWN},yaw=0, facing=0, gait=0, last=performance.now(), report=0, frame=0, disposed=false, dragging=false, pointer=-1;
   const keys=new Set<string>();const supported=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR']);
   const pressed=(...codes:string[])=>codes.some(code=>keys.has(code));
-  const clear=()=>{keys.clear();dragging=false;pointer=-1;};
-  function reset(){position={...SPAWN};yaw=0;facing=0;gait=0;keys.clear();onState({x:position.x,z:position.z,moving:false,sprinting:false});canvas.focus({preventScroll:true});}
+  const clear=()=>{keys.clear();dragging=false;pointer=-1;session?.send({x:0,z:0,sprint:false});};
+  function reset(){if(session)return;position={...SPAWN};yaw=0;facing=0;gait=0;keys.clear();onState({x:position.x,z:position.z,moving:false,sprinting:false});canvas.focus({preventScroll:true});}
   function down(e:KeyboardEvent){if(!supported.has(e.code)||document.activeElement!==canvas||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(e.code==='KeyR'&&!e.repeat){reset();return;}keys.add(e.code);}
   function up(e:KeyboardEvent){keys.delete(e.code);}
   function pointerDown(e:PointerEvent){if(e.button!==0)return;canvas.focus({preventScroll:true});dragging=true;pointer=e.pointerId;canvas.setPointerCapture(e.pointerId);}
@@ -65,8 +78,23 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   function tick(now:number){if(disposed)return;const dt=Math.min(Math.max((now-last)/1000,0),.05);last=now;
     yaw+=(Number(pressed('KeyQ'))-Number(pressed('KeyE')))*dt*1.8;
     const dir=movement(Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown')),Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft')),yaw);
-    const sprint=pressed('ShiftLeft','ShiftRight');const next=advance(position,dir,sprint,dt);const moving=Math.hypot(next.x-position.x,next.z-position.z)>.0001;position=next;
-    if(moving){facing=Math.atan2(-dir.x,-dir.z);gait+=dt*(sprint?13:8);}else gait=0;
+    let sprint=pressed('ShiftLeft','ShiftRight'),moving=false;
+    if(session){
+      if(now-lastSent>=50&&!session.isClosed()){session.send({...dir,sprint});lastSent=now;}
+      const world=session.getWorld();const self=world?.players.find(p=>p.id===session.id);
+      if(self){position={x:self.x,z:self.z};facing=self.facing;moving=self.moving;sprint=self.sprinting;player.visible=true;hasSpawn=true;}
+      else {player.visible=false;hasSpawn=false;}
+      const seen=new Set<string>();
+      for(const p of world?.players??[]){if(p.id===session.id)continue;seen.add(p.id);let entry=others.get(p.id);
+        if(!entry){entry=addOther(p.id,p.name);entry.model.position.set(p.x,0,p.z);}else{entry.model.position.lerp(new T.Vector3(p.x,0,p.z),Math.min(1,dt*18));}
+        entry.model.rotation.y=p.facing;
+        entry.gait=p.moving?entry.gait+dt*(p.sprinting?13:8):0;
+        for(let i=0;i<2;i++){const l=entry.model.getObjectByName(`leg-${i}`),a=entry.model.getObjectByName(`arm-${i}`);if(l)l.rotation.x=Math.sin(entry.gait)*(i===0?1:-1)*.48;if(a)a.rotation.x=Math.sin(entry.gait)*(i===0?-1:1)*.36;}
+      }
+      for(const id of others.keys())if(!seen.has(id))removeOther(id);
+      if(!hasSpawn){moving=false;sprint=false;}
+    }else{const next=advance(position,dir,sprint,dt);moving=Math.hypot(next.x-position.x,next.z-position.z)>.0001;position=next;if(moving)facing=Math.atan2(-dir.x,-dir.z);}
+    if(moving)gait+=dt*(sprint?13:8);else gait=0;
     player.position.set(position.x,0,position.z);player.rotation.y=facing;
     legs.forEach((l,i)=>l.rotation.x=Math.sin(gait)*(i===0?1:-1)*.48);arms.forEach((a,i)=>a.rotation.x=Math.sin(gait)*(i===0?-1:1)*.36);
     target.set(position.x,1.45,position.z);desired.set(position.x+Math.sin(yaw)*7.2,4.9,position.z+Math.cos(yaw)*7.2);
@@ -76,5 +104,5 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
     frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
-  return {reset,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();clear();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);canvas.removeEventListener('blur',clear);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerEnd);canvas.removeEventListener('pointercancel',pointerEnd);canvas.removeEventListener('lostpointercapture',pointerEnd);canvas.removeEventListener('webglcontextlost',contextLost);scene.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});Object.values(mats).forEach(m=>m.dispose());sun.shadow.map?.dispose();renderer.dispose();canvas.remove();}};
+  return {reset,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();clear();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);canvas.removeEventListener('blur',clear);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerEnd);canvas.removeEventListener('pointercancel',pointerEnd);canvas.removeEventListener('lostpointercapture',pointerEnd);canvas.removeEventListener('webglcontextlost',contextLost);for(const id of others.keys())removeOther(id);scene.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});Object.values(mats).forEach(m=>m.dispose());sun.shadow.map?.dispose();renderer.dispose();canvas.remove();}};
 }

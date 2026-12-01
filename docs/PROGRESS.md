@@ -1,65 +1,17 @@
-
 # DeaDzie Development Progress
 
-## Phase 00 — Project planning and setup
+## Phase 00 — Planning and setup
 
-Status: Completed and published.
-
-### Completed
-- Project roadmap and game design.
-- Technical architecture and workspace structure.
-- Static website preview.
-- Automated tests and GitHub Actions CI.
-- Asset licensing documentation.
-
-### Verification
-- Automated tests: 6/6 passed.
-- Manual acceptance: 6/6 passed.
-- GitHub Actions CI: Passed.
-- Published to main.
+Completed and published to main. Automated tests 6/6, manual acceptance 6/6 and CI passed.
 
 ## Phase 01 — 3D game foundation
 
-Status: Locally accepted; publication pending.
+Completed and published. [PR #1](https://github.com/pauljohnsuela64-prog/DeaDzie/pull/1) merged at `e91ecb668c644d513f6cd2478f845c039cb298fc`. CI run 46639290090 succeeded. Local automated tests 16/16, full typecheck/build and manual acceptance 8/8 passed, as reported by the user.
 
-### Completed
-- React, TypeScript, Vite and Three.js integration.
-- Low-poly Greyhaven village.
-- Playable third-person character.
-- Walking and running animations.
-- WASD and arrow-key movement.
-- Sprinting and normalized diagonal movement.
-- Third-person camera rotation and obstacle avoidance.
-- Building, obstacle and map boundary collisions.
-- Player HUD and empty inventory placeholder.
-- Player position reset.
+Features: React/TypeScript/Vite/Three.js, Greyhaven, third-person movement, sprinting, animation, camera, collisions, HUD, fixed reset spawn.
 
-### Verification
-- Dependency installation: Passed.
-- Automated tests: 16/16 passed.
-- TypeScript checking: Passed.
-- Production build: Passed.
-- Manual acceptance: 8/8 passed.
+## Phase 02 — Multiplayer foundation
 
-### Known limitations
-- Single-player environment only.
-- Fixed starting position.
-- Placeholder low-poly assets.
-- No zombies, combat, looting or construction yet.
+Implementation delivered; acceptance and publication pending. Private Colyseus rooms, up to four players, room codes, server-selected safe random spawns, authoritative movement with collision checks, names/roster, remote avatars, leave/disconnect handling and offline practice. Shared simulation tests and a real-network integration test are included. npm dependencies, full typecheck/build and live network tests require local verification because the package registry was unreachable in the authoring environment.
 
-### Pending
-- Pull request review and merge.
-- GitHub Actions CI verification.
-
-## Next phase
-
-Phase 02 — Multiplayer foundation.
-
-Planned features:
-- Node.js and Colyseus game server.
-- Private multiplayer rooms.
-- Create and join rooms.
-- Randomized player spawning.
-- Player movement synchronization.
-- Connection and disconnection handling.
-- Support for up to four players.
+No loot, zombies, combat, public deployment, authentication, reconnect persistence, or survival systems yet. Next: Phase 03 — World and looting, only after Phase 02 is accepted and merged.

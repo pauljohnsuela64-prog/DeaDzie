@@ -1,0 +1,52 @@
+import {advance, blocked, type Vec} from './world.ts';
+export const MAX_PLAYERS=4;
+export const TICK_MS=50;
+export const INPUT_TIMEOUT_MS=300;
+export type Input={x:number;z:number;sprint:boolean};
+export type PlayerView=Vec & {id:string;name:string;facing:number;moving:boolean;sprinting:boolean};
+export type WorldView={players:PlayerView[]};
+const IDLE:Input={x:0,z:0,sprint:false};
+export const SPAWNS:readonly Vec[]=[{x:0,z:13},{x:0,z:-9},{x:18,z:0},{x:-21,z:0},{x:5,z:18},{x:-5,z:-14},{x:18,z:17},{x:-18,z:16}];
+export function cleanName(value:unknown):string {
+  return typeof value==='string'?value.replace(/[\x00-\x1f\x7f]/g,'').trim().slice(0,20)||'Survivor':'Survivor';
+}
+export function parseInput(value:unknown):Input|null {
+  if(!value||typeof value!=='object')return null;
+  const v=value as Record<string,unknown>;
+  if(typeof v.x!=='number'||typeof v.z!=='number'||!Number.isFinite(v.x)||!Number.isFinite(v.z)||typeof v.sprint!=='boolean'||Math.abs(v.x)>1.001||Math.abs(v.z)>1.001)return null;
+  const length=Math.max(1,Math.hypot(v.x,v.z));return {x:v.x/length,z:v.z/length,sprint:v.sprint};
+}
+type Player={view:PlayerView;input:Input;lastInput:number};
+export class World {
+  private players=new Map<string,Player>();
+  private now=0;
+  private random:()=>number;
+  constructor(random:()=>number=Math.random){this.random=random;}
+  join(id:string,name:unknown):PlayerView {
+    if(this.players.has(id)||this.players.size>=MAX_PLAYERS)throw new Error('Room full or duplicate player');
+    const free=SPAWNS.filter(p=>!blocked(p)&&[...this.players.values()].every(o=>Math.hypot(p.x-o.view.x,p.z-o.view.z)>2));
+    // Fallback scan covers the unlikely case where every predefined spawn is occupied.
+    const candidates=free.length?free:Array.from({length:121},(_,i)=>({x:(i%11-5)*5,z:(Math.floor(i/11)-5)*5})).filter(p=>!blocked(p)&&[...this.players.values()].every(o=>Math.hypot(p.x-o.view.x,p.z-o.view.z)>2));
+    const p=candidates[Math.min(candidates.length-1,Math.max(0,Math.floor(this.random()*candidates.length)))];
+    if(!p)throw new Error('No safe spawn');
+    const view={...p,id,name:cleanName(name),facing:0,moving:false,sprinting:false};
+    this.players.set(id,{view,input:IDLE,lastInput:this.now});return {...view};
+  }
+  leave(id:string){this.players.delete(id);}
+  input(id:string,raw:unknown):boolean {
+    const p=this.players.get(id),input=parseInput(raw);if(!p||!input)return false;
+    p.input=input;p.lastInput=this.now;return true;
+  }
+  tick(elapsed=TICK_MS){
+    // Bound catch-up to avoid large jumps after a stalled event loop.
+    const ms=Number.isFinite(elapsed)?Math.max(0,Math.min(elapsed,100)):0;
+    this.now+=Number.isFinite(elapsed)?Math.max(0,elapsed):0;
+    for(const p of this.players.values()){
+      const i=this.now-p.lastInput>INPUT_TIMEOUT_MS?IDLE:p.input;
+      const pos=advance(p.view,i,i.sprint,ms/1000);
+      const moving=Math.hypot(pos.x-p.view.x,pos.z-p.view.z)>.0001;
+      p.view={...p.view,...pos,moving,sprinting:moving&&i.sprint,facing:moving?Math.atan2(-i.x,-i.z):p.view.facing};
+    }
+  }
+  snapshot():WorldView{return {players:[...this.players.values()].map(p=>({...p.view}))};}
+}
