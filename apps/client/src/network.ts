@@ -1,6 +1,6 @@
 import {Client, type Room} from '@colyseus/sdk';
 import type {Input,WorldView} from '../../../packages/shared/src/multiplayer.ts';
-export type Session={code:string;id:string;getWorld:()=>WorldView|null;send:(input:Input)=>void;pickup:(id:string)=>void;drop:(item:string)=>void;leave:()=>Promise<void>;subscribe:(fn:()=>void)=>()=>void;isClosed:()=>boolean};
+export type Session={code:string;id:string;getWorld:()=>WorldView|null;send:(input:Input)=>void;pickup:(id:string)=>void;drop:(item:string)=>void;consume:(item:string)=>void;leave:()=>Promise<void>;subscribe:(fn:()=>void)=>()=>void;isClosed:()=>boolean};
 export async function connect(mode:'create'|'join',name:string,code:string):Promise<Session>{
   const endpoint=import.meta.env.VITE_GAME_SERVER||'http://127.0.0.1:2567';
   const client=new Client(endpoint);
@@ -11,5 +11,5 @@ export async function connect(mode:'create'|'join',name:string,code:string):Prom
   room.onMessage('world',(message:WorldView)=>{if(!closed){world=message;notify();}});
   room.onLeave(()=>{closed=true;world=null;notify();});
   room.onError(()=>{closed=true;world=null;notify();void room.leave().catch(()=>{});});
-  return {code:room.roomId,id:room.sessionId,getWorld:()=>world,send(input){if(!closed)room.send('input',input);},pickup(id){if(!closed)room.send('pickup',id);},drop(item){if(!closed)room.send('drop',item);},async leave(){if(!closed){closed=true;world=null;notify();await room.leave();}},subscribe(fn){listeners.add(fn);return()=>{listeners.delete(fn);};},isClosed:()=>closed};
+  return {code:room.roomId,id:room.sessionId,getWorld:()=>world,send(input){if(!closed)room.send('input',input);},pickup(id){if(!closed)room.send('pickup',id);},drop(item){if(!closed)room.send('drop',item);},consume(item){if(!closed)room.send('consume',item);},async leave(){if(!closed){closed=true;world=null;notify();await room.leave();}},subscribe(fn){listeners.add(fn);return()=>{listeners.delete(fn);};},isClosed:()=>closed};
 }

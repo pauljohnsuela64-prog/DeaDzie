@@ -32,7 +32,7 @@ export class LootState{
       const spots=[{x:b.x-b.w*.22,z:b.z-b.d*.22},{x:b.x+b.w*.22,z:b.z-b.d*.22},{x:b.x-b.w*.22,z:b.z+b.d*.22},{x:b.x+b.w*.22,z:b.z+b.d*.22}].filter(p=>!blocked(p));
       for(let i=0;i<2&&spots.length;i++){const p=choose(spots,random);spots.splice(spots.indexOf(p),1);this.add(p,choose(kinds,random));}
     }
-    for(const p of ROAD_LOOT_ANCHORS){const candidates=[{x:p.x+.85,z:p.z},{x:p.x-.85,z:p.z},{x:p.x,z:p.z+.85},{x:p.x,z:p.z-.85}].filter(q=>canReach(p,q));if(candidates.length)this.add(choose(candidates,random),choose(kinds,random));}
+    for(const [index,p] of ROAD_LOOT_ANCHORS.entries()){const candidates=[{x:p.x+.85,z:p.z},{x:p.x-.85,z:p.z},{x:p.x,z:p.z+.85},{x:p.x,z:p.z-.85}].filter(q=>canReach(p,q));if(candidates.length)this.add(choose(candidates,random),index%2===0?'bread':'water');}
   }
   private add(p:Vec,item:ItemId){const id=`loot-${++this.serial}`;this.ground.set(id,{id,item,x:p.x,z:p.z});}
   join(id:string){if(!this.bags.has(id))this.bags.set(id,[]);}
@@ -46,6 +46,12 @@ export class LootState{
     // One synchronous operation: no await between checking and deleting.
     this.ground.delete(raw);
     const stack=bag.find(s=>s.item===loot.item);if(stack)stack.quantity++;else bag.push({item:loot.item,quantity:1});return true;
+  }
+  consume(id:string,raw:unknown):boolean{
+    if(raw!=='bread'&&raw!=='water')return false;
+    const bag=this.bags.get(id);if(!bag)return false;
+    const index=bag.findIndex(s=>s.item===raw);if(index<0)return false;
+    if(--bag[index].quantity===0)bag.splice(index,1);return true;
   }
   drop(id:string,pos:Vec,raw:unknown):boolean{
     const bag=this.bags.get(id);if(!bag||!isItem(raw)||!Number.isFinite(pos.x)||!Number.isFinite(pos.z)||blocked(pos))return false;
