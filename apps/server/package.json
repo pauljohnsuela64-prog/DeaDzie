@@ -1,1 +1,12 @@
-{"name":"@deadzie/server","version":"0.0.0","private":true,"type":"module"}
+{
+  "name": "@deadzie/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@colyseus/core": "^0.17.43",
+    "@colyseus/schema": "^4.0.19",
+    "@colyseus/ws-transport": "^0.17.13",
+    "express": "^5.3.0"
+  }
+}

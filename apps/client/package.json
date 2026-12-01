@@ -6,7 +6,8 @@
   "dependencies": {
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "@colyseus/sdk": "^0.17.39"
   },
   "devDependencies": {
     "@types/react": "^19.1.0",

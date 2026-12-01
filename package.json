@@ -13,14 +13,17 @@
   "scripts": {
     "dev": "vite --config apps/client/vite.config.ts",
     "preview": "vite preview --config apps/client/vite.config.ts",
-    "check": "tsc --noEmit -p apps/client/tsconfig.json",
-    "test": "node --experimental-strip-types --test tests/foundation.test.mjs tests/movement.test.mjs",
+    "check": "tsc --noEmit -p apps/client/tsconfig.json && node --check apps/server/src/index.mjs",
+    "test": "node --experimental-strip-types --test tests/foundation.test.mjs tests/movement.test.mjs tests/multiplayer.test.mjs",
     "build": "vite build --config apps/client/vite.config.ts",
-    "verify": "npm run check && npm test && npm run build"
+    "verify": "npm run check && npm test && npm run build && npm run test:network",
+    "dev:server": "node --experimental-strip-types apps/server/src/index.mjs",
+    "test:network": "node --experimental-strip-types --test tests/network.test.mjs"
   },
   "devDependencies": {
+    "@colyseus/sdk": "^0.17.43",
+    "@types/node": "^22.0.0",
     "typescript": "^5.9.3",
-    "vite": "^7.2.2",
-    "@types/node": "^22.0.0"
+    "vite": "^7.2.2"
   }
 }
