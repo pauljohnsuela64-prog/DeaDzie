@@ -1,9 +1,9 @@
 # DeaDzie — Development Roadmap & Workflow
 
-**Status:** Phase 0 starter delivered; local acceptance pending  
+**Status:** Phase 00 accepted and published; Phase 01 implementation delivered, acceptance pending  
 **Target:** Browser-based, low-poly 3D cooperative zombie survival game  
 **Budget:** No required paid services for local development; public hosting on free tiers is a goal, not a guarantee.  
-**Repository:** `DeaDzie` (public portfolio repository; not yet created by this plan)
+**Repository:** `DeaDzie` (public portfolio repository)
 
 ## 1. Game vision
 
@@ -125,4 +125,4 @@ Each phase is a separate reviewable increment. Do not begin the next phase until
 
 ## 7. Current status and next action
 
-Phase 00 starter files created, with a dependency-free preview and automated checks. Local Windows acceptance and GitHub publication are pending. Verify tooling locally and pin compatible game dependencies in Phase 01. No cloud accounts or deployments have been created.
+Phase 00 accepted locally and published at commit 79882d6; user confirmed CI passed. Phase 01 delivers the local 3D client; install dependencies, generate the lockfile, verify the full build and manually accept gameplay before publication. No cloud accounts or deployments have been created.

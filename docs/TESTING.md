@@ -15,3 +15,7 @@ Run `npm ci` then `npm run verify`: Node syntax checks, HTTP preview tests, docu
 7. Confirm `dist/` and `node_modules/` are ignored and no secrets are present before publishing.
 
 Report errors and fix before moving on. Later phases add gameplay, multiplayer, security and browser tests.
+
+## Phase 01 verification
+
+The Phase 0 commands above describe the historical starter. Phase 01 uses TypeScript, Vite and Node tests for shared movement and collision logic. Run `npm install` once for the updated lockfile, then `npm ci` and `npm run verify`. See [Phase 01 manual acceptance](PHASE_01.md). No browser automation yet; run the desktop gameplay checklist.

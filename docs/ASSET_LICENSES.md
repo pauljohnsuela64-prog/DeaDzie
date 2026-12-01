@@ -1,3 +1,7 @@
 # Asset licenses
 
 Phase 0 contains original text and CSS only; no external images, models, sounds, fonts or asset packs are bundled. System fonts are referenced, not distributed. Before adding assets record the filename, source URL, author, license, redistribution terms and modifications. Code licensing is not selected yet; public source visibility does not itself grant reuse rights. Discuss the code license before public publication.
+
+## Phase 01
+
+All scene geometry, character meshes, materials and UI styling are original programmatic placeholders. No external game asset packs, textures, audio or fonts are bundled. npm runtime/build dependencies retain their upstream licenses; inspect installed license notices before redistribution.
