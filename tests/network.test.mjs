@@ -7,7 +7,7 @@ import {nearestLoot} from '../packages/shared/src/loot.ts';
 import {Client} from '@colyseus/sdk';
 async function freePort(){const s=createServer();await new Promise((r,j)=>{s.once('error',j);s.listen(0,'127.0.0.1',r);});const p=s.address().port;await new Promise(r=>s.close(r));return p;}
 async function waitFor(fn,ms=5000){const end=Date.now()+ms;while(Date.now()<end){const value=fn();if(value)return value;await delay(30);}throw new Error('Timed out waiting for multiplayer event');}
-test('real WebSocket rooms: create, join, loot, drop, consume, move, capacity, isolate and leave',{timeout:35000},async()=>{
+test('real WebSocket rooms: create, join, loot, drop, consume, combat, move, capacity, isolate and leave',{timeout:35000},async()=>{
  const port=await freePort();const child=spawn(process.execPath,['--experimental-strip-types','apps/server/src/index.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port)},stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',v=>output+=v);child.stderr.on('data',v=>output+=v);
  const rooms=[];
  try{
@@ -16,6 +16,11 @@ test('real WebSocket rooms: create, join, loot, drop, consume, move, capacity, i
   const b=await c.joinById(a.roomId,{name:'Bravo'});rooms.push(b);let wb;b.onMessage('world',v=>wb=v);
   await waitFor(()=>wa?.players.length===2&&wb?.players.length===2);const p=wa.players.find(p=>p.id===a.sessionId);assert.equal(p.name,'Alpha');
   assert.deepEqual(wa.inventory,[]);assert.deepEqual(wb.inventory,[]);
+  assert.equal(wa.zombies.length,6);assert.deepEqual(wa.zombies,wb.zombies);
+  a.send('equip','shotgun');a.send('attack',{damage:999});await delay(120);
+  assert.equal(wa.players.find(q=>q.id===a.sessionId).equipped,'fists');assert.equal(wa.players.find(q=>q.id===a.sessionId).attackCooldown,0);
+  a.send('attack',null);await waitFor(()=>wb.players.find(q=>q.id===a.sessionId).attackCooldown>0);
+  assert.equal(wb.players.find(q=>q.id===b.sessionId).vitals.health,100);
   const cache=nearestLoot(p,wa.loot);assert.ok(cache,'spawn route has nearby loot');
   const far=wa.loot.find(l=>Math.hypot(l.x-p.x,l.z-p.z)>5);assert.ok(far);
   a.send('pickup',far.id);await delay(160);assert.ok(wa.loot.some(l=>l.id===far.id));assert.deepEqual(wa.inventory,[]);

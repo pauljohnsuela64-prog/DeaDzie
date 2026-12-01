@@ -1,0 +1,53 @@
+import {advance,blocked,WALK_SPEED,type Vec} from './world.ts';
+import type {Stack} from './loot.ts';
+import type {Vitals} from './survival.ts';
+export type Weapon='fists'|'bat'|'pipe'|'shotgun';
+export const WEAPONS={fists:{label:'Fists',damage:12,range:1.7,cooldown:.55},bat:{label:'Baseball bat',damage:28,range:2.2,cooldown:.75},pipe:{label:'Metal pipe',damage:24,range:2,cooldown:.65},shotgun:{label:'Shotgun',damage:65,range:10,cooldown:1.2}} as const;
+export const ZOMBIES={walker:{health:50,speed:1.55,damage:8,detect:10,cooldown:1.35},runner:{health:65,speed:3.2,damage:12,detect:13,cooldown:1}} as const;
+export type ZombieKind=keyof typeof ZOMBIES;
+export type ZombieView=Vec & {id:string;kind:ZombieKind;health:number;facing:number;moving:boolean};
+export type Combatant=Vec & {id:string;vitals:Vitals;equipped:Weapon;kills:number;attackCooldown:number};
+type Enemy=ZombieView & {cooldown:number};
+export const ATTACK_RANGE=1.35;
+export const GRACE_SECONDS=12;
+export const ZOMBIE_SPAWNS:readonly (Vec & {kind:ZombieKind})[]=[{x:-23,z:-23,kind:'walker'},{x:23,z:-17,kind:'runner'},{x:28,z:27,kind:'walker'},{x:-25,z:29,kind:'runner'},{x:0,z:29,kind:'walker'},{x:10,z:-29,kind:'walker'}];
+export const isWeapon=(raw:unknown):raw is Weapon=>typeof raw==='string'&&Object.prototype.hasOwnProperty.call(WEAPONS,raw);
+export function hasWeapon(weapon:Weapon,bag:readonly Stack[]):boolean{return weapon==='fists'||bag.some(s=>s.item===weapon&&s.quantity>0);}
+export function visible(from:Vec,to:Vec):boolean{
+ const d=Math.hypot(to.x-from.x,to.z-from.z);if(!Number.isFinite(d)||d>100)return false;
+ const n=Math.max(1,Math.ceil(d/.12));for(let i=0;i<=n;i++){const f=i/n;if(blocked({x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f}))return false;}return true;
+}
+export function nearestTarget(from:Vec,targets:readonly ZombieView[],weapon:Weapon):ZombieView|undefined{
+ let best:ZombieView|undefined,dist:number=WEAPONS[weapon].range;
+ for(const z of targets){const d=Math.hypot(z.x-from.x,z.z-from.z);if(z.health>0&&d<=dist&&visible(from,z)){best=z;dist=d;}}return best;
+}
+export class CombatState{
+ private enemies=new Map<string,Enemy>();
+ private elapsed=0;
+ constructor(spawns:readonly (Vec & {kind:ZombieKind})[]=ZOMBIE_SPAWNS,privateGrace=GRACE_SECONDS){this.grace=privateGrace;for(const [i,p] of spawns.entries()){if(blocked(p))continue;const id=`zombie-${i+1}`;this.enemies.set(id,{...p,id,health:ZOMBIES[p.kind].health,facing:0,moving:false,cooldown:0});}}
+ private grace:number;
+ get safeSeconds(){return Math.max(0,this.grace-this.elapsed);}
+ snapshot():ZombieView[]{return [...this.enemies.values()].map(({cooldown:_,...z})=>({...z}));}
+ equip(p:Combatant,raw:unknown,bag:readonly Stack[]):boolean{if(p.vitals.health<=0||!isWeapon(raw)||!hasWeapon(raw,bag))return false;p.equipped=raw;return true;}
+ attack(p:Combatant,bag:readonly Stack[],spendShell:()=>boolean):boolean{
+  if(p.vitals.health<=0||p.attackCooldown>0||!hasWeapon(p.equipped,bag))return false;
+  if(p.equipped==='shotgun'&&!spendShell())return false;
+  const weapon=WEAPONS[p.equipped];p.attackCooldown=weapon.cooldown;
+  const target=nearestTarget(p,this.snapshot(),p.equipped);if(!target)return true;
+  const z=this.enemies.get(target.id)!;z.health=Math.max(0,z.health-weapon.damage);if(!z.health){this.enemies.delete(z.id);p.kills++;}return true;
+ }
+ tick(players:readonly Combatant[],seconds:number){
+  const dt=Number.isFinite(seconds)?Math.max(0,Math.min(.1,seconds)):0;if(!dt)return;
+  this.elapsed+=dt;for(const p of players)p.attackCooldown=Math.max(0,p.attackCooldown-dt);
+  for(const z of this.enemies.values()){
+   z.moving=false;z.cooldown=Math.max(0,z.cooldown-dt);if(this.safeSeconds>0)continue;
+   const spec=ZOMBIES[z.kind];let target:Combatant|undefined,dist:number=spec.detect;
+   for(const p of players){const d=Math.hypot(p.x-z.x,p.z-z.z);if(p.vitals.health>0&&d<=dist&&visible(z,p)){target=p;dist=d;}}
+   if(!target)continue;
+   if(dist>0)z.facing=Math.atan2(z.x-target.x,z.z-target.z);
+   if(dist<=ATTACK_RANGE){if(z.cooldown<=0){target.vitals.health=Math.max(0,target.vitals.health-spec.damage);z.cooldown=spec.cooldown;}continue;}
+   const scale=spec.speed/WALK_SPEED;const dir={x:(target.x-z.x)/dist*scale,z:(target.z-z.z)/dist*scale};
+   const next=advance(z,dir,false,dt);z.moving=Math.hypot(next.x-z.x,next.z-z.z)>.0001;z.x=next.x;z.z=next.z;
+  }
+ }
+}
