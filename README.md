@@ -2,21 +2,23 @@
 
 Cooperative browser-based low-poly 3D zombie survival game. Start with nothing, scavenge in daylight, defend at night, and survive 100 days together.
 
-**Current milestone: Phase 0 — project foundation (not gameplay).**
+**Current milestone: Phase 01 — local playable 3D foundation (acceptance pending).** Multiplayer begins in Phase 02. This build contains no zombies, loot or survival simulation yet.
 
-## Local setup (Windows PowerShell)
+## Local setup
 
-Use Node.js 24 LTS (22 also supported by this starter), npm and Git. From the repository root:
+Use Node.js 24 LTS (22.12+ supported by the tooling), npm and Git. From the repository root, after the initial dependency lockfile has been generated:
 
-```powershell
+```bash
 npm ci
 npm run verify
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 and http://127.0.0.1:5173/health. Stop with Ctrl+C. If PowerShell blocks npm.ps1, use `npm.cmd` in place of `npm`. If the port is occupied, use `$env:PORT = '5174'; npm run dev` and open port 5174.
+When applying the Phase 01 update for the first time, run `npm install` before `npm ci` to regenerate the lockfile for the new dependencies. Open http://127.0.0.1:5173 and click the scene. The local health check is http://127.0.0.1:5173/health. Stop the server with Ctrl+C. For a production build test, run `npm run build` then `npm run preview` (stop the dev server first). If port 5173 is occupied, stop the other server or run `npm run dev -- --port 5174` and open that port. Desktop WebGL 2 support required. No database, cloud credentials or paid services are needed.
 
-The Phase 0 preview uses Node built-ins only. It is not a production game server. The static build goes to `dist/`. Phase 1 replaces this temporary preview with the TypeScript/Vite/React/Three.js client; actual multiplayer arrives in Phase 2. No cloud accounts, secrets or paid services needed now.
+## Controls
+
+WASD / arrows: move. Shift: sprint. Q/E or mouse drag: orbit camera. R / Reset position: return to fixed safe spawn. Click scene to focus; losing focus clears input. Buildings are solid placeholders, not explorable interiors. The browser HUD reports movement and an empty inventory placeholder.
 
 ## Documentation
 
@@ -26,3 +28,4 @@ The Phase 0 preview uses Node built-ins only. It is not a production game server
 - [Progress](docs/PROGRESS.md)
 - [Testing](docs/TESTING.md)
 - [Asset licenses](docs/ASSET_LICENSES.md)
+- [Phase 01 handoff and acceptance](docs/PHASE_01.md)

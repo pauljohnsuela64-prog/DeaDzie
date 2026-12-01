@@ -3,13 +3,24 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["apps/*", "packages/*"],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "node scripts/preview.mjs",
-    "check": "node --check scripts/preview.mjs && node --check scripts/build.mjs && node --check tests/foundation.test.mjs",
-    "test": "node --test tests/foundation.test.mjs",
-    "build": "node scripts/build.mjs",
+    "dev": "vite --config apps/client/vite.config.ts",
+    "preview": "vite preview --config apps/client/vite.config.ts",
+    "check": "tsc --noEmit -p apps/client/tsconfig.json",
+    "test": "node --experimental-strip-types --test tests/foundation.test.mjs tests/movement.test.mjs",
+    "build": "vite build --config apps/client/vite.config.ts",
     "verify": "npm run check && npm test && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2",
+    "@types/node": "^22.0.0"
   }
 }

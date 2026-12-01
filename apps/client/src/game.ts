@@ -1,0 +1,80 @@
+import * as T from 'three';
+import {advance,movement,OBSTACLES,SPAWN,WORLD_HALF,type Obstacle} from '../../../packages/shared/src/world.ts';
+export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean};
+export type GameHandle={reset:()=>void;dispose:()=>void};
+const material=(color:number)=>new T.MeshStandardMaterial({color,roughness:1});
+export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError:(s:string)=>void):GameHandle{
+  const renderer=new T.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.setClearColor(0xa5b6aa);renderer.outputColorSpace=T.SRGBColorSpace;
+  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Game scene: focus to use keyboard controls');host.append(canvas);
+  const scene=new T.Scene();scene.background=new T.Color(0xa5b6aa);scene.fog=new T.Fog(0xa5b6aa,33,92);
+  const camera=new T.PerspectiveCamera(57,1,.1,110);
+  scene.add(new T.HemisphereLight(0xe8f0db,0x424c37,2.1));
+  const sun=new T.DirectionalLight(0xffe2b4,2.7);sun.position.set(-18,30,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:90});sun.shadow.normalBias=.035;scene.add(sun);
+  const mats={grass:material(0x71805a),road:material(0x777b70),dirt:material(0x91866b),concrete:material(0x999688),wall:material(0x727c65),roof:material(0x464c43),door:material(0x554b39),glass:material(0x344b4c),wood:material(0x69513b),leaves:material(0x435d3c),leaves2:material(0x546b42),crate:material(0x91744d),coat:material(0x6b7257),pants:material(0x353a35),skin:material(0xd2ab88),boots:material(0x292c28),accent:material(0xc5b17b)};
+  function box(parent:T.Object3D,w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material,shadow=true){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
+  box(scene,68,.2,68,0,-.11,0,mats.grass,false);
+  box(scene,6,.025,68,0,.01,0,mats.road,false);box(scene,68,.025,5,0,.012,0,mats.road,false);
+  for(const x of [-7,7])for(const z of [-9,8])box(scene,6,.02,9,x,.017,z,mats.dirt,false);
+  for(let z=-31;z<34;z+=5){if(Math.abs(z)>3)box(scene,.12,.02,2.2,0,.029,z,mats.accent,false);}
+  for(let x=-31;x<34;x+=5){if(Math.abs(x)>4)box(scene,2.2,.02,.12,x,.03,0,mats.accent,false);}
+  const blockers:T.Mesh[]=[];
+  function obstacle(o:Obstacle){
+    const group=new T.Group();group.position.set(o.x,0,o.z);scene.add(group);
+    if(o.kind==='tree'){
+      blockers.push(box(group,o.w,2.8,o.d,0,1.4,0,mats.wood));
+      for(const [r,h,y] of [[2,3,2.8],[1.5,2.5,4.2],[.9,1.8,5.3]]){const m=new T.Mesh(new T.ConeGeometry(r,h,6),y>4?mats.leaves2:mats.leaves);m.position.y=y;m.castShadow=true;group.add(m);}return;
+    }
+    if(o.kind==='house'||o.kind==='shed'){
+      blockers.push(box(group,o.w,o.h,o.d,0,o.h/2,0,o.kind==='house'?mats.wall:mats.concrete));
+      blockers.push(box(group,o.w+.16,.26,o.d+.16,0,o.h+.13,0,mats.roof));
+      box(group,1.15,2.15,.04,0,1.08,o.d/2+.021,mats.door);
+      for(const x of [-o.w*.3,o.w*.3]){box(group,.95,.9,.05,x,1.8,o.d/2+.025,mats.glass);box(group,.95,.07,.065,x,1.8,o.d/2+.03,mats.wood);}
+      return;
+    }
+    blockers.push(box(group,o.w,o.h,o.d,0,o.h/2,0,o.kind==='crate'?mats.crate:mats.concrete));
+  }
+  OBSTACLES.forEach(obstacle);
+  // Low perimeter markers communicate the simulation boundary without blocking the camera.
+  for(let i=-32;i<=32;i+=4){for(const [x,z] of [[i,-33.9],[i,33.9],[-33.9,i],[33.9,i]])box(scene,.24,.7,.24,x,.35,z,mats.wood);}
+  const player=new T.Group();scene.add(player);
+  box(player,.55,.73,.34,0,1.08,0,mats.coat);box(player,.35,.39,.34,0,1.65,0,mats.skin);box(player,.37,.12,.36,0,1.88,0,mats.pants);
+  box(player,.3,.44,.23,0,1.07,.23,mats.wood);
+  function limb(x:number,y:number,width:number,height:number,m:T.Material){const g=new T.Group();g.position.set(x,y,0);player.add(g);box(g,width,height,width,0,-height/2,0,m);return g;}
+  const legs=[limb(-.15,.73,.22,.62,mats.pants),limb(.15,.73,.22,.62,mats.pants)];
+  legs.forEach(l=>box(l,.25,.15,.32,0,-.62,-.05,mats.boots));
+  const arms=[limb(-.39,1.38,.18,.56,mats.coat),limb(.39,1.38,.18,.56,mats.coat)];
+  let position={...SPAWN},yaw=0, facing=0, gait=0, last=performance.now(), report=0, frame=0, disposed=false, dragging=false, pointer=-1;
+  const keys=new Set<string>();const supported=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR']);
+  const pressed=(...codes:string[])=>codes.some(code=>keys.has(code));
+  const clear=()=>{keys.clear();dragging=false;pointer=-1;};
+  function reset(){position={...SPAWN};yaw=0;facing=0;gait=0;keys.clear();onState({x:position.x,z:position.z,moving:false,sprinting:false});canvas.focus({preventScroll:true});}
+  function down(e:KeyboardEvent){if(!supported.has(e.code)||document.activeElement!==canvas||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(e.code==='KeyR'&&!e.repeat){reset();return;}keys.add(e.code);}
+  function up(e:KeyboardEvent){keys.delete(e.code);}
+  function pointerDown(e:PointerEvent){if(e.button!==0)return;canvas.focus({preventScroll:true});dragging=true;pointer=e.pointerId;canvas.setPointerCapture(e.pointerId);}
+  function pointerMove(e:PointerEvent){if(dragging&&e.pointerId===pointer)yaw-=e.movementX*.006;}
+  function pointerEnd(e:PointerEvent){if(e.pointerId===pointer){dragging=false;pointer=-1;}}
+  function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  const observer=new ResizeObserver(resize);observer.observe(host);resize();
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);canvas.addEventListener('blur',clear);canvas.addEventListener('pointerdown',pointerDown);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointerup',pointerEnd);canvas.addEventListener('pointercancel',pointerEnd);canvas.addEventListener('lostpointercapture',pointerEnd);
+  const contextLost=(e:Event)=>{e.preventDefault();clear();cancelAnimationFrame(frame);onError('Graphics context lost. Reload the page to restart.');};canvas.addEventListener('webglcontextlost',contextLost);
+  const target=new T.Vector3(),desired=new T.Vector3(),ray=new T.Raycaster();
+  scene.updateMatrixWorld(true);
+  function tick(now:number){if(disposed)return;const dt=Math.min(Math.max((now-last)/1000,0),.05);last=now;
+    yaw+=(Number(pressed('KeyQ'))-Number(pressed('KeyE')))*dt*1.8;
+    const dir=movement(Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown')),Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft')),yaw);
+    const sprint=pressed('ShiftLeft','ShiftRight');const next=advance(position,dir,sprint,dt);const moving=Math.hypot(next.x-position.x,next.z-position.z)>.0001;position=next;
+    if(moving){facing=Math.atan2(-dir.x,-dir.z);gait+=dt*(sprint?13:8);}else gait=0;
+    player.position.set(position.x,0,position.z);player.rotation.y=facing;
+    legs.forEach((l,i)=>l.rotation.x=Math.sin(gait)*(i===0?1:-1)*.48);arms.forEach((a,i)=>a.rotation.x=Math.sin(gait)*(i===0?-1:1)*.36);
+    target.set(position.x,1.45,position.z);desired.set(position.x+Math.sin(yaw)*7.2,4.9,position.z+Math.cos(yaw)*7.2);
+    const offset=desired.clone().sub(target);ray.set(target,offset.clone().normalize());ray.far=offset.length();const hit=ray.intersectObjects(blockers,false)[0];if(hit)desired.copy(target).addScaledVector(ray.ray.direction,Math.max(.6,hit.distance-.4));
+    camera.position.copy(desired);camera.lookAt(target);renderer.render(scene,camera);
+    if(now-report>100){onState({x:position.x,z:position.z,moving,sprinting:moving&&sprint});report=now;}
+    frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+  return {reset,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();clear();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);canvas.removeEventListener('blur',clear);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerEnd);canvas.removeEventListener('pointercancel',pointerEnd);canvas.removeEventListener('lostpointercapture',pointerEnd);canvas.removeEventListener('webglcontextlost',contextLost);scene.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});Object.values(mats).forEach(m=>m.dispose());sun.shadow.map?.dispose();renderer.dispose();canvas.remove();}};
+}
