@@ -1,5 +1,5 @@
 import {BUILDINGS,blocked,type Vec} from './world.ts';
-export const ITEMS={bread:{label:'Bread',category:'food',color:0xd9a15f},water:{label:'Water',category:'drink',color:0x57b7ec},bat:{label:'Baseball bat',category:'weapon',color:0xb8a079},pipe:{label:'Metal pipe',category:'weapon',color:0xa5b5bd},shotgun:{label:'Shotgun',category:'weapon',color:0x65748b},wood:{label:'Wood',category:'material',color:0x93653c},stone:{label:'Stone',category:'material',color:0x9fa3a1},scrap:{label:'Scrap metal',category:'material',color:0x90a9ad}} as const;
+export const ITEMS={bread:{label:'Bread',category:'food',color:0xd9a15f},water:{label:'Water',category:'drink',color:0x57b7ec},bat:{label:'Baseball bat',category:'weapon',color:0xb8a079},pipe:{label:'Metal pipe',category:'weapon',color:0xa5b5bd},shotgun:{label:'Shotgun',category:'weapon',color:0x65748b},shell:{label:'Shotgun shell',category:'ammo',color:0xe2a34f},wood:{label:'Wood',category:'material',color:0x93653c},stone:{label:'Stone',category:'material',color:0x9fa3a1},scrap:{label:'Scrap metal',category:'material',color:0x90a9ad}} as const;
 export type ItemId=keyof typeof ITEMS;
 export type Stack={item:ItemId;quantity:number};
 export type LootView=Vec & {id:string;item:ItemId};
@@ -28,9 +28,9 @@ export class LootState{
   private serial=0;
   constructor(random:()=>number=Math.random){
     // Each building has two distinct randomized interior spots; outdoor caches are near spawn routes.
-    for(const b of BUILDINGS){
+    for(const [buildingIndex,b] of BUILDINGS.entries()){
       const spots=[{x:b.x-b.w*.22,z:b.z-b.d*.22},{x:b.x+b.w*.22,z:b.z-b.d*.22},{x:b.x-b.w*.22,z:b.z+b.d*.22},{x:b.x+b.w*.22,z:b.z+b.d*.22}].filter(p=>!blocked(p));
-      for(let i=0;i<2&&spots.length;i++){const p=choose(spots,random);spots.splice(spots.indexOf(p),1);this.add(p,choose(kinds,random));}
+      for(let i=0;i<2&&spots.length;i++){const p=choose(spots,random);spots.splice(spots.indexOf(p),1);this.add(p,i===0?(['bat','pipe','shotgun','shell','shell'] as const)[buildingIndex]:choose(kinds,random));}
     }
     for(const [index,p] of ROAD_LOOT_ANCHORS.entries()){const candidates=[{x:p.x+.85,z:p.z},{x:p.x-.85,z:p.z},{x:p.x,z:p.z+.85},{x:p.x,z:p.z-.85}].filter(q=>canReach(p,q));if(candidates.length)this.add(choose(candidates,random),index%2===0?'bread':'water');}
   }
@@ -49,6 +49,9 @@ export class LootState{
   }
   consume(id:string,raw:unknown):boolean{
     if(raw!=='bread'&&raw!=='water')return false;
+    return this.spend(id,raw);
+  }
+  spend(id:string,raw:ItemId):boolean{
     const bag=this.bags.get(id);if(!bag)return false;
     const index=bag.findIndex(s=>s.item===raw);if(index<0)return false;
     if(--bag[index].quantity===0)bag.splice(index,1);return true;

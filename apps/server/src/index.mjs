@@ -9,6 +9,8 @@ class SurvivalRoom extends Room {
     this.onMessage('input',(client,message)=>{this.world.input(client.sessionId,message);});
     this.onMessage('pickup',(client,message)=>{this.world.pickup(client.sessionId,message);});
     this.onMessage('consume',(client,message)=>{this.world.consume(client.sessionId,message);});
+    this.onMessage('equip',(client,message)=>{this.world.equip(client.sessionId,message);});
+    this.onMessage('attack',(client,message)=>{this.world.attack(client.sessionId,message);});
     this.onMessage('drop',(client,message)=>{this.world.drop(client.sessionId,message);});
     this.setSimulationInterval(delta=>{
       this.world.tick(delta);

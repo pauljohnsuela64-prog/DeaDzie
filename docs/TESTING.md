@@ -31,3 +31,7 @@ The Phase 0 commands above describe the historical starter. Phase 01 uses TypeSc
 ## Phase 04
 
 Existing test command includes added survival cases in `tests/multiplayer.test.mjs`; the real network test now covers authorized consumption, rejecting invalid requests, synchronized vitals and sprint stamina. Run `npm ci && npm run verify && npm audit` before [Phase 04 manual acceptance](PHASE_04.md). Phase 03 was verified and merged with successful CI.
+
+## Phase 05
+
+`npm test` includes 15 new combat cases in the existing simulation suite (72 total including foundation). `npm run test:network` covers synchronized zombies, rejected forged attacks and unowned equipment, and a valid attack cooldown in addition to earlier coverage. Combat kills and ammunition consumption are tested in the shared simulation. Run `npm ci && npm run verify && npm audit` and the [Phase 05 acceptance checklist](PHASE_05.md).

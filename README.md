@@ -2,11 +2,11 @@
 
 Cooperative browser-based low-poly 3D zombie survival game. Start with nothing, scavenge in daylight, defend at night, and survive 100 days together.
 
-**Current milestone: Phase 04 — survival mechanics (acceptance pending).** Explore, loot, eat, drink, manage stamina and survive starvation/dehydration with friends. No zombies or combat yet.
+**Current milestone: Phase 05 — combat and zombies (acceptance pending).** Explore, loot, manage survival needs and fight Walkers and Runners with friends.
 
 ## Local setup
 
-Node.js 24 recommended (22.12+ supported). From repository root, run `npm ci` and `npm run verify` using the existing merged lockfile. Phase 04 does not change dependencies. After verification, open two terminals:
+Node.js 24 recommended (22.12+ supported). From repository root, run `npm ci` and `npm run verify` using the existing merged lockfile. Phase 05 does not change dependencies. After verification, open two terminals:
 
 ```sh
 npm run dev:server
@@ -18,7 +18,7 @@ npm run dev
 
 Open http://127.0.0.1:5173 in two tabs/windows. Create a private room, then join using its case-sensitive code. Offline practice does not require the server. Health: http://127.0.0.1:5173/health. Production test: stop Vite dev, `npm run build` and `npm run preview` (leave the game server running).
 
-WASD/arrows move; Shift sprints; Q/E or mouse drag orbits camera; click the scene to focus. F picks up the nearest reachable loot; use Drop in the inventory to drop one unit. Use Eat or Drink for bread or water. R/reset only relocates a living offline character and keeps inventory and vitals. At zero health, return to the menu; campaign reset rules arrive in Phase 09. Four players maximum. Rooms are ephemeral, local-only by default, without authentication or public deployment. WebGL 2 required.
+WASD/arrows move; Shift sprints; Q/E or mouse drag orbits camera; click the scene to focus. F picks up the nearest reachable loot; use Drop in the inventory to drop one unit. Use Eat or Drink for bread or water. Equip a collected weapon, press Space (or Attack) to strike the nearest visible zombie within range; shotgun shots consume shells. R/reset only relocates a living offline character and keeps inventory and vitals. At zero health, return to the menu; campaign reset rules arrive in Phase 09. Four players maximum. Rooms are ephemeral, local-only by default, without authentication or public deployment. WebGL 2 required.
 
 ## Documentation
 
@@ -34,3 +34,5 @@ WASD/arrows move; Shift sprints; Q/E or mouse drag orbits camera; click the scen
 - [Phase 03 handoff and acceptance](docs/PHASE_03.md)
 
 - [Phase 04 handoff and acceptance](docs/PHASE_04.md)
+
+- [Phase 05 handoff and acceptance](docs/PHASE_05.md)
