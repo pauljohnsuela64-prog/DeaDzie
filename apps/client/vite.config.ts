@@ -8,7 +8,7 @@ function health(): Plugin {
       if (req.url !== '/' && req.url !== '' && !req.url?.startsWith('/?')) {next();return;}
       res.setHeader('Cache-Control','no-store');
       if (req.method !== 'GET') {res.writeHead(405,{Allow:'GET'}).end();return;}
-      res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({status:'ok',project:'DeaDzie',phase:2}));
+      res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({status:'ok',project:'DeaDzie',phase:3}));
     });
   };
   return {name:'deadzie-local-health',configureServer:install,configurePreviewServer:install};

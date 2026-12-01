@@ -1,0 +1,55 @@
+import {BUILDINGS,blocked,type Vec} from './world.ts';
+export const ITEMS={bread:{label:'Bread',category:'food',color:0xd9a15f},water:{label:'Water',category:'drink',color:0x57b7ec},bat:{label:'Baseball bat',category:'weapon',color:0xb8a079},pipe:{label:'Metal pipe',category:'weapon',color:0xa5b5bd},shotgun:{label:'Shotgun',category:'weapon',color:0x65748b},wood:{label:'Wood',category:'material',color:0x93653c},stone:{label:'Stone',category:'material',color:0x9fa3a1},scrap:{label:'Scrap metal',category:'material',color:0x90a9ad}} as const;
+export type ItemId=keyof typeof ITEMS;
+export type Stack={item:ItemId;quantity:number};
+export type LootView=Vec & {id:string;item:ItemId};
+export const INVENTORY_CAPACITY=12;
+export const PICKUP_RANGE=1.65;
+export function isItem(value:unknown):value is ItemId{return typeof value==='string'&&Object.prototype.hasOwnProperty.call(ITEMS,value);}
+export function inventoryCount(stacks:readonly Stack[]):number{return stacks.reduce((n,s)=>n+s.quantity,0);}
+export function canReach(from:Vec,to:Vec):boolean{
+  const d=Math.hypot(to.x-from.x,to.z-from.z);
+  if(!Number.isFinite(d)||d>PICKUP_RANGE)return false;
+  const steps=Math.max(1,Math.ceil(d/.12));
+  for(let i=0;i<=steps;i++){const f=i/steps;if(blocked({x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f}))return false;}
+  return true;
+}
+export function nearestLoot(from:Vec,loot:readonly LootView[]):LootView|undefined{
+  let best:LootView|undefined,distance=Infinity;
+  for(const l of loot){const d=Math.hypot(l.x-from.x,l.z-from.z);if(d<distance&&canReach(from,l)){best=l;distance=d;}}
+  return best;
+}
+export const ROAD_LOOT_ANCHORS:readonly Vec[]=[{x:0,z:13},{x:0,z:-9},{x:18,z:0},{x:-21,z:0},{x:5,z:18},{x:-5,z:-14},{x:18,z:17},{x:-18,z:16}];
+const kinds=Object.keys(ITEMS) as ItemId[];
+function choose<T>(items:readonly T[],random:()=>number):T{return items[Math.min(items.length-1,Math.max(0,Math.floor(random()*items.length)))];}
+export class LootState{
+  private ground=new Map<string,LootView>();
+  private bags=new Map<string,Stack[]>();
+  private serial=0;
+  constructor(random:()=>number=Math.random){
+    // Each building has two distinct randomized interior spots; outdoor caches are near spawn routes.
+    for(const b of BUILDINGS){
+      const spots=[{x:b.x-b.w*.22,z:b.z-b.d*.22},{x:b.x+b.w*.22,z:b.z-b.d*.22},{x:b.x-b.w*.22,z:b.z+b.d*.22},{x:b.x+b.w*.22,z:b.z+b.d*.22}].filter(p=>!blocked(p));
+      for(let i=0;i<2&&spots.length;i++){const p=choose(spots,random);spots.splice(spots.indexOf(p),1);this.add(p,choose(kinds,random));}
+    }
+    for(const p of ROAD_LOOT_ANCHORS){const candidates=[{x:p.x+.85,z:p.z},{x:p.x-.85,z:p.z},{x:p.x,z:p.z+.85},{x:p.x,z:p.z-.85}].filter(q=>canReach(p,q));if(candidates.length)this.add(choose(candidates,random),choose(kinds,random));}
+  }
+  private add(p:Vec,item:ItemId){const id=`loot-${++this.serial}`;this.ground.set(id,{id,item,x:p.x,z:p.z});}
+  join(id:string){if(!this.bags.has(id))this.bags.set(id,[]);}
+  leave(id:string){this.bags.delete(id);}
+  inventory(id:string):Stack[]{return (this.bags.get(id)??[]).map(s=>({...s}));}
+  snapshot():LootView[]{return [...this.ground.values()].map(l=>({...l}));}
+  pickup(id:string,pos:Vec,raw:unknown):boolean{
+    if(typeof raw!=='string'||raw.length>40)return false;
+    const bag=this.bags.get(id),loot=this.ground.get(raw);
+    if(!bag||!loot||inventoryCount(bag)>=INVENTORY_CAPACITY||!canReach(pos,loot))return false;
+    // One synchronous operation: no await between checking and deleting.
+    this.ground.delete(raw);
+    const stack=bag.find(s=>s.item===loot.item);if(stack)stack.quantity++;else bag.push({item:loot.item,quantity:1});return true;
+  }
+  drop(id:string,pos:Vec,raw:unknown):boolean{
+    const bag=this.bags.get(id);if(!bag||!isItem(raw)||!Number.isFinite(pos.x)||!Number.isFinite(pos.z)||blocked(pos))return false;
+    const index=bag.findIndex(s=>s.item===raw);if(index<0)return false;
+    if(--bag[index].quantity===0)bag.splice(index,1);this.add(pos,raw);return true;
+  }
+}

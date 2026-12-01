@@ -1,10 +1,11 @@
 import {advance, blocked, type Vec} from './world.ts';
+import {LootState,type LootView,type Stack} from './loot.ts';
 export const MAX_PLAYERS=4;
 export const TICK_MS=50;
 export const INPUT_TIMEOUT_MS=300;
 export type Input={x:number;z:number;sprint:boolean};
 export type PlayerView=Vec & {id:string;name:string;facing:number;moving:boolean;sprinting:boolean};
-export type WorldView={players:PlayerView[]};
+export type WorldView={players:PlayerView[];loot:LootView[];inventory:Stack[]};
 const IDLE:Input={x:0,z:0,sprint:false};
 export const SPAWNS:readonly Vec[]=[{x:0,z:13},{x:0,z:-9},{x:18,z:0},{x:-21,z:0},{x:5,z:18},{x:-5,z:-14},{x:18,z:17},{x:-18,z:16}];
 export function cleanName(value:unknown):string {
@@ -21,7 +22,8 @@ export class World {
   private players=new Map<string,Player>();
   private now=0;
   private random:()=>number;
-  constructor(random:()=>number=Math.random){this.random=random;}
+  private loot:LootState;
+  constructor(random:()=>number=Math.random){this.random=random;this.loot=new LootState(random);}
   join(id:string,name:unknown):PlayerView {
     if(this.players.has(id)||this.players.size>=MAX_PLAYERS)throw new Error('Room full or duplicate player');
     const free=SPAWNS.filter(p=>!blocked(p)&&[...this.players.values()].every(o=>Math.hypot(p.x-o.view.x,p.z-o.view.z)>2));
@@ -30,9 +32,11 @@ export class World {
     const p=candidates[Math.min(candidates.length-1,Math.max(0,Math.floor(this.random()*candidates.length)))];
     if(!p)throw new Error('No safe spawn');
     const view={...p,id,name:cleanName(name),facing:0,moving:false,sprinting:false};
-    this.players.set(id,{view,input:IDLE,lastInput:this.now});return {...view};
+    this.players.set(id,{view,input:IDLE,lastInput:this.now});this.loot.join(id);return {...view};
   }
-  leave(id:string){this.players.delete(id);}
+  leave(id:string){this.players.delete(id);this.loot.leave(id);}
+  pickup(id:string,raw:unknown){const p=this.players.get(id);return !!p&&this.loot.pickup(id,p.view,raw);}
+  drop(id:string,raw:unknown){const p=this.players.get(id);return !!p&&this.loot.drop(id,p.view,raw);}
   input(id:string,raw:unknown):boolean {
     const p=this.players.get(id),input=parseInput(raw);if(!p||!input)return false;
     p.input=input;p.lastInput=this.now;return true;
@@ -48,5 +52,5 @@ export class World {
       p.view={...p.view,...pos,moving,sprinting:moving&&i.sprint,facing:moving?Math.atan2(-i.x,-i.z):p.view.facing};
     }
   }
-  snapshot():WorldView{return {players:[...this.players.values()].map(p=>({...p.view}))};}
+  snapshot(id?:string):WorldView{return {players:[...this.players.values()].map(p=>({...p.view})),loot:this.loot.snapshot(),inventory:id?this.loot.inventory(id):[]};}
 }

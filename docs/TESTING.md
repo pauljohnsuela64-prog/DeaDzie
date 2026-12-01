@@ -23,3 +23,7 @@ The Phase 0 commands above describe the historical starter. Phase 01 uses TypeSc
 ## Phase 02
 
 `npm test` runs foundation, movement and multiplayer simulation tests. `npm run test:network` starts an isolated game server on a temporary local port and exercises the actual Colyseus SDK: create, join, synchronize movement, isolate rooms, reject fifth and missing-room joins, disconnect. `npm run verify` runs both test suites, type checking and build. See [Phase 02](PHASE_02.md) for browser acceptance. The new integration test has not been executed in the authoring environment (registry unavailable).
+
+## Phase 03
+
+`npm test` now runs 42 foundation, movement, multiplayer and loot tests. `npm run test:network` extends the real socket test with far-pickup rejection, duplicate pickup prevention, private inventory snapshots and synchronized drop. Full `npm ci && npm run verify && npm audit` with both servers stopped. Follow [Phase 03 manual acceptance](PHASE_03.md). Phase 02 was subsequently verified locally and merged with successful CI.
