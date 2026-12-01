@@ -5,3 +5,5 @@ Phase 0 contains original text and CSS only; no external images, models, sounds,
 ## Phase 01
 
 All scene geometry, character meshes, materials and UI styling are original programmatic placeholders. No external game asset packs, textures, audio or fonts are bundled. npm runtime/build dependencies retain their upstream licenses; inspect installed license notices before redistribution.
+
+Phase 03 cutaway buildings and colored loot markers are procedural geometry authored in source. No new third-party asset files.

@@ -7,9 +7,11 @@ class SurvivalRoom extends Room {
   async onCreate(){
     await this.setPrivate(true);
     this.onMessage('input',(client,message)=>{this.world.input(client.sessionId,message);});
+    this.onMessage('pickup',(client,message)=>{this.world.pickup(client.sessionId,message);});
+    this.onMessage('drop',(client,message)=>{this.world.drop(client.sessionId,message);});
     this.setSimulationInterval(delta=>{
       this.world.tick(delta);
-      this.broadcast('world',this.world.snapshot());
+      for(const client of this.clients)client.send('world',this.world.snapshot(client.sessionId));
     },TICK_MS);
   }
   onJoin(client,options){this.world.join(client.sessionId,options?.name);}

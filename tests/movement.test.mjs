@@ -10,9 +10,10 @@ test('camera rotation changes forward direction',()=>{const d=movement(1,0,Math.
 test('diagonal movement normalized',()=>{const d=movement(1,1,0);close(Math.hypot(d.x,d.z),1);});
 test('walking speed independent of frame subdivision',()=>{const p=simulate(SPAWN,{x:0,z:-1},false);close(p.z,SPAWN.z-WALK_SPEED);let q={...SPAWN};for(let i=0;i<30;i++)q=advance(q,{x:0,z:-1},false,1/30);close(q.z,p.z);});
 test('sprint is faster',()=>close(simulate(SPAWN,{x:0,z:-1},true).z,SPAWN.z-RUN_SPEED));
-test('solid house blocks movement',()=>{const p=simulate({x:-10,z:-3},{x:0,z:-1},true);assert.ok(p.z>=-5.5+PLAYER_RADIUS-1e-8);assert.equal(blocked(p),false);});
+test('front wall blocks movement outside doorway',()=>{const p=simulate({x:-12,z:-3},{x:0,z:-1},true);assert.ok(p.z>=-5.5+PLAYER_RADIUS-1e-8);assert.equal(blocked(p),false);});
 test('boundary blocks player',()=>{const p=simulate({x:0,z:33},{x:0,z:1},true);assert.ok(p.z<=WORLD_HALF-PLAYER_RADIUS);assert.equal(blocked(p),false);});
 test('collision allows sliding along an obstacle',()=>{const wall=[{x:1,z:0,w:1,d:10,h:2,kind:'wall'}];const p=advance({x:0,z:0},{x:1,z:1},true,.1,wall);assert.ok(p.z>0);assert.ok(p.x<=.5-PLAYER_RADIUS+1e-8);assert.equal(blocked(p,wall),false);});
 test('long frame is capped to prevent large jumps',()=>{const p=advance(SPAWN,{x:0,z:-1},true,10);close(p.z,SPAWN.z-RUN_SPEED*.1);});
 test('bad delta or direction is ignored',()=>{assert.deepEqual(advance(SPAWN,{x:NaN,z:0},true,.05),SPAWN);assert.deepEqual(advance(SPAWN,{x:1,z:0},false,-1),SPAWN);});
 test('all obstacle centers are solid',()=>{for(const o of OBSTACLES)assert.equal(blocked(o),true);});
+test('open doorway allows entry and exit',()=>{let p={x:-10,z:-3};for(let i=0;i<20;i++)p=advance(p,{x:0,z:-1},false,.1);assert.ok(p.z<-8);assert.equal(blocked(p),false);for(let i=0;i<20;i++)p=advance(p,{x:0,z:1},false,.1);assert.ok(p.z>-5);});

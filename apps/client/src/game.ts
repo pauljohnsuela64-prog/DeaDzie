@@ -1,8 +1,9 @@
 import * as T from 'three';
-import {advance,movement,OBSTACLES,SPAWN,WORLD_HALF,type Obstacle} from '../../../packages/shared/src/world.ts';
+import {advance,movement,OBSTACLES,BUILDINGS,SPAWN,type Obstacle} from '../../../packages/shared/src/world.ts';
+import {LootState,ITEMS,nearestLoot,type LootView,type Stack,type ItemId} from '../../../packages/shared/src/loot.ts';
 import type {Session} from './network';
-export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean};
-export type GameHandle={reset:()=>void;dispose:()=>void};
+export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean;inventory:Stack[];nearby?:LootView};
+export type GameHandle={reset:()=>void;drop:(item:ItemId)=>void;dispose:()=>void};
 const material=(color:number)=>new T.MeshStandardMaterial({color,roughness:1});
 export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError:(s:string)=>void,session?:Session):GameHandle{
   const renderer=new T.WebGLRenderer({antialias:true});
@@ -28,16 +29,31 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
       blockers.push(box(group,o.w,2.8,o.d,0,1.4,0,mats.wood));
       for(const [r,h,y] of [[2,3,2.8],[1.5,2.5,4.2],[.9,1.8,5.3]]){const m=new T.Mesh(new T.ConeGeometry(r,h,6),y>4?mats.leaves2:mats.leaves);m.position.y=y;m.castShadow=true;group.add(m);}return;
     }
-    if(o.kind==='house'||o.kind==='shed'){
-      blockers.push(box(group,o.w,o.h,o.d,0,o.h/2,0,o.kind==='house'?mats.wall:mats.concrete));
-      blockers.push(box(group,o.w+.16,.26,o.d+.16,0,o.h+.13,0,mats.roof));
-      box(group,1.15,2.15,.04,0,1.08,o.d/2+.021,mats.door);
-      for(const x of [-o.w*.3,o.w*.3]){box(group,.95,.9,.05,x,1.8,o.d/2+.025,mats.glass);box(group,.95,.07,.065,x,1.8,o.d/2+.03,mats.wood);}
-      return;
-    }
-    blockers.push(box(group,o.w,o.h,o.d,0,o.h/2,0,o.kind==='crate'?mats.crate:mats.concrete));
+    blockers.push(box(group,o.w,o.h,o.d,0,o.h/2,0,o.kind==='crate'?mats.crate:o.kind==='wall'?mats.wall:mats.concrete));
+  }
+  for(const b of BUILDINGS){
+    box(scene,b.w,.08,b.d,b.x,.04,b.z,mats.concrete,false);
+    box(scene,1.8,.06,.8,b.x,.03,b.z+b.d/2,mats.wood,false);
   }
   OBSTACLES.forEach(obstacle);
+  // Roofless cutaway buildings keep the third-person camera readable indoors.
+  const lootGeometry=new T.BoxGeometry(.34,.26,.34), markerGeometry=new T.OctahedronGeometry(.13);
+  const lootMaterials=Object.fromEntries(Object.entries(ITEMS).map(([id,item])=>[id,material(item.color)])) as Record<ItemId,T.MeshStandardMaterial>;
+  const markerMaterial=new T.MeshBasicMaterial({color:0xffde85});
+  const lootModels=new Map<string,T.Group>();
+  function syncLoot(items:LootView[],now:number){
+    const seen=new Set<string>();
+    for(const item of items){seen.add(item.id);let model=lootModels.get(item.id);if(!model){
+      model=new T.Group();model.position.set(item.x,.18,item.z);
+      const mesh=new T.Mesh(lootGeometry,lootMaterials[item.item]);mesh.castShadow=true;model.add(mesh);
+      const marker=new T.Mesh(markerGeometry,markerMaterial);marker.position.y=.56;model.add(marker);scene.add(model);lootModels.set(item.id,model);
+    }model.rotation.y=now*.0015;model.children[1].position.y=.58+Math.sin(now*.003)*.08;}
+    for(const [id,model] of lootModels)if(!seen.has(id)){scene.remove(model);lootModels.delete(id);}
+  }
+  const soloLoot=session?undefined:new LootState();soloLoot?.join('local');
+  const lootNow=()=>session?session.getWorld()?.loot??[]:soloLoot?.snapshot()??[];
+  const bagNow=()=>session?session.getWorld()?.inventory??[]:soloLoot?.inventory('local')??[];
+
   // Low perimeter markers communicate the simulation boundary without blocking the camera.
   for(let i=-32;i<=32;i+=4){for(const [x,z] of [[i,-33.9],[i,33.9],[-33.9,i],[33.9,i]])box(scene,.24,.7,.24,x,.35,z,mats.wood);}
   const player=new T.Group();scene.add(player);player.visible=!session;
@@ -60,11 +76,13 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   }
   let lastSent=0,hasSpawn=false;
   let position={...SPAWN},yaw=0, facing=0, gait=0, last=performance.now(), report=0, frame=0, disposed=false, dragging=false, pointer=-1;
-  const keys=new Set<string>();const supported=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR']);
+  const keys=new Set<string>();const supported=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyR','KeyF']);
   const pressed=(...codes:string[])=>codes.some(code=>keys.has(code));
   const clear=()=>{keys.clear();dragging=false;pointer=-1;session?.send({x:0,z:0,sprint:false});};
-  function reset(){if(session)return;position={...SPAWN};yaw=0;facing=0;gait=0;keys.clear();onState({x:position.x,z:position.z,moving:false,sprinting:false});canvas.focus({preventScroll:true});}
-  function down(e:KeyboardEvent){if(!supported.has(e.code)||document.activeElement!==canvas||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(e.code==='KeyR'&&!e.repeat){reset();return;}keys.add(e.code);}
+  function collect(){if(session&&!hasSpawn)return;const item=nearestLoot(position,lootNow());if(item){if(session)session.pickup(item.id);else soloLoot?.pickup('local',position,item.id);}}
+  function drop(item:ItemId){if(session&&!hasSpawn)return;if(session)session.drop(item);else soloLoot?.drop('local',position,item);canvas.focus({preventScroll:true});}
+  function reset(){if(session)return;position={...SPAWN};yaw=0;facing=0;gait=0;keys.clear();onState({x:position.x,z:position.z,moving:false,sprinting:false,inventory:bagNow(),nearby:nearestLoot(position,lootNow())});canvas.focus({preventScroll:true});}
+  function down(e:KeyboardEvent){if(!supported.has(e.code)||document.activeElement!==canvas||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(e.code==='KeyR'&&!e.repeat){reset();return;}if(e.code==='KeyF'){if(!e.repeat)collect();return;}keys.add(e.code);}
   function up(e:KeyboardEvent){keys.delete(e.code);}
   function pointerDown(e:PointerEvent){if(e.button!==0)return;canvas.focus({preventScroll:true});dragging=true;pointer=e.pointerId;canvas.setPointerCapture(e.pointerId);}
   function pointerMove(e:PointerEvent){if(dragging&&e.pointerId===pointer)yaw-=e.movementX*.006;}
@@ -94,15 +112,16 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
       for(const id of others.keys())if(!seen.has(id))removeOther(id);
       if(!hasSpawn){moving=false;sprint=false;}
     }else{const next=advance(position,dir,sprint,dt);moving=Math.hypot(next.x-position.x,next.z-position.z)>.0001;position=next;if(moving)facing=Math.atan2(-dir.x,-dir.z);}
+    const visibleLoot=lootNow();syncLoot(visibleLoot,now);
     if(moving)gait+=dt*(sprint?13:8);else gait=0;
     player.position.set(position.x,0,position.z);player.rotation.y=facing;
     legs.forEach((l,i)=>l.rotation.x=Math.sin(gait)*(i===0?1:-1)*.48);arms.forEach((a,i)=>a.rotation.x=Math.sin(gait)*(i===0?-1:1)*.36);
     target.set(position.x,1.45,position.z);desired.set(position.x+Math.sin(yaw)*7.2,4.9,position.z+Math.cos(yaw)*7.2);
     const offset=desired.clone().sub(target);ray.set(target,offset.clone().normalize());ray.far=offset.length();const hit=ray.intersectObjects(blockers,false)[0];if(hit)desired.copy(target).addScaledVector(ray.ray.direction,Math.max(.6,hit.distance-.4));
     camera.position.copy(desired);camera.lookAt(target);renderer.render(scene,camera);
-    if(now-report>100){onState({x:position.x,z:position.z,moving,sprinting:moving&&sprint});report=now;}
+    if(now-report>100){onState({x:position.x,z:position.z,moving,sprinting:moving&&sprint,inventory:bagNow(),nearby:session&&!hasSpawn?undefined:nearestLoot(position,visibleLoot)});report=now;}
     frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
-  return {reset,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();clear();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);canvas.removeEventListener('blur',clear);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerEnd);canvas.removeEventListener('pointercancel',pointerEnd);canvas.removeEventListener('lostpointercapture',pointerEnd);canvas.removeEventListener('webglcontextlost',contextLost);for(const id of others.keys())removeOther(id);scene.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});Object.values(mats).forEach(m=>m.dispose());sun.shadow.map?.dispose();renderer.dispose();canvas.remove();}};
+  return {reset,drop,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();clear();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);canvas.removeEventListener('blur',clear);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerEnd);canvas.removeEventListener('pointercancel',pointerEnd);canvas.removeEventListener('lostpointercapture',pointerEnd);canvas.removeEventListener('webglcontextlost',contextLost);for(const id of others.keys())removeOther(id);for(const model of lootModels.values())scene.remove(model);lootModels.clear();lootGeometry.dispose();markerGeometry.dispose();Object.values(lootMaterials).forEach(m=>m.dispose());markerMaterial.dispose();scene.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});Object.values(mats).forEach(m=>m.dispose());sun.shadow.map?.dispose();renderer.dispose();canvas.remove();}};
 }
