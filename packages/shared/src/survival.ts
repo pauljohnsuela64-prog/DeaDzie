@@ -1,4 +1,4 @@
-import {advance,type Vec} from './world.ts';
+import {advance,OBSTACLES,type Obstacle,type Vec} from './world.ts';
 import type {ItemId} from './loot.ts';
 export type Vitals={health:number;hunger:number;thirst:number;stamina:number;exhausted:boolean};
 export const SURVIVAL={hungerPerSecond:.2,thirstPerSecond:.3,sprintDrain:18,staminaRecovery:12,exhaustionRecovery:25,starvationDamage:3,dehydrationDamage:5,breadRestore:35,waterRestore:45} as const;
@@ -12,7 +12,7 @@ export function consumableEffect(v:Vitals,item:unknown):Vitals|null{
 }
 export function isConsumable(item:ItemId):boolean{return item==='bread'||item==='water';}
 // Same bounded movement and needs simulation on the authoritative server and in offline practice.
-export function stepSurvivor(v:Vitals,pos:Vec,dir:Vec,wantsSprint:boolean,seconds:number){
+export function stepSurvivor(v:Vitals,pos:Vec,dir:Vec,wantsSprint:boolean,seconds:number,obstacles:readonly Obstacle[]=OBSTACLES){
   const dt=Number.isFinite(seconds)?Math.max(0,Math.min(.1,seconds)):0;
   const next={...v};
   if(next.health<=0||!dt)return {vitals:next,position:{...pos},moving:false,sprinting:false};
@@ -22,7 +22,7 @@ export function stepSurvivor(v:Vitals,pos:Vec,dir:Vec,wantsSprint:boolean,second
   next.health=clamp(next.health-SURVIVAL.starvationDamage*Math.max(0,dt-hungerTime)-SURVIVAL.dehydrationDamage*Math.max(0,dt-thirstTime));
   if(next.health<=0)return {vitals:next,position:{...pos},moving:false,sprinting:false};
   const sprint=wantsSprint&&!next.exhausted&&next.stamina>0;
-  const position=advance(pos,dir,sprint,dt);
+  const position=advance(pos,dir,sprint,dt,obstacles);
   const moving=Math.hypot(position.x-pos.x,position.z-pos.z)>.0001;
   const sprinting=moving&&sprint;
   next.stamina=clamp(next.stamina+(sprinting?-SURVIVAL.sprintDrain:SURVIVAL.staminaRecovery)*dt);
