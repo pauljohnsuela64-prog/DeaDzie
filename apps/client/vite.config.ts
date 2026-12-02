@@ -8,9 +8,9 @@ function health(): Plugin {
       if (req.url !== '/' && req.url !== '' && !req.url?.startsWith('/?')) {next();return;}
       res.setHeader('Cache-Control','no-store');
       if (req.method !== 'GET') {res.writeHead(405,{Allow:'GET'}).end();return;}
-      res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({status:'ok',project:'DeaDzie',phase:8}));
+      res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({status:'ok',project:'DeaDzie',phase:10}));
     });
   };
   return {name:'deadzie-local-health',configureServer:install,configurePreviewServer:install};
 }
-export default defineConfig({root,plugins:[health()],server:{host:'127.0.0.1',port:5173,strictPort:true,fs:{allow:[repo],deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/package.json','**/package-lock.json']}},preview:{host:'127.0.0.1',port:5173,strictPort:true},build:{outDir:fileURLToPath(new URL('../../dist',import.meta.url)),emptyOutDir:true}});
+export default defineConfig({root,plugins:[health()],server:{host:'127.0.0.1',port:5173,strictPort:true,fs:{allow:[repo],deny:['.env','.env.*','*.{crt,pem}','**/.git/**','**/.deadzie/**','**/deadzie-saves/**','**/package.json','**/package-lock.json']}},preview:{host:'127.0.0.1',port:5173,strictPort:true},build:{outDir:fileURLToPath(new URL('../../dist',import.meta.url)),emptyOutDir:true}});

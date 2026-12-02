@@ -1,0 +1,20 @@
+# Phase 10 — World persistence
+
+Apply the update on top of accepted Phase 09 (do not replace package manifests or lockfile). No added dependencies. Node 22.12+ required. Version 1 JSON checkpoints save players, private bags, ground loot and refill anchors, structure damage, NPC ownership/equipment/health, zombies, clock, campaign, cooldowns and earned titles. A checkpoint is validated before restoring or replacing it. Random future loot choices are not replayed deterministically. Movement input and transport session IDs are not restored.
+
+Offline: one browser-origin localStorage slot, autosave every five simulation seconds, Save world now, pagehide and leaving. Continue offline campaign resumes the saved configuration. New offline practice requires overwrite confirmation. Use only one offline campaign tab at a time. Clearing site storage removes this save; do not use private browsing for long campaigns. Browser storage is not tamper-proof.
+
+Multiplayer: a versioned JSON file is saved every five simulation seconds, on manual save, join, leave and disposal. Default directory is ~/.deadzie/saves (Windows: %USERPROFILE%/.deadzie/saves); DEADZIE_SAVE_DIR may point to another **non-public directory outside the repository**. Writes use a temporary file, file sync and same-directory rename. Do not run multiple server processes against the same save directory. Private random 256-bit bearer credentials are kept in browser storage; the server stores hashed identities, never the raw credentials. Resume buttons first try the room code entered in the lobby (or the saved code if empty), then restore a saved room if not active. If a teammate has already restored it, enter their new join code before pressing Resume. After server restart a room can have a new join code. Each participant may resume their own survivor, with a maximum of four reserved survivor slots per world. Share room code only, not credentials or save files. Offline members and their recruited NPCs pause; connected players continue; all connected players dead triggers defeat. No connected players means world time pauses. Existing credentialless SDK clients remain ephemeral. Persistent title awards are per survivor per world, not account-wide.
+
+## Acceptance
+1. New offline practice, collect loot, move, save, leave; Continue retains clock, inventory, location and survival stats.
+2. Reload browser after autosave and continue; verify no input is replayed. New offline campaign requires confirmation.
+3. Build and damage a structure, recruit/equip an NPC and save during night; restore all state with no duplicate night wave.
+4. Win a quick campaign, restart and verify achievement survives. Save during defeat countdown and restore; reset completes normally.
+5. Create two multiplayer clients using separate browser profiles, gather different supplies. Save and leave one; other continues; resume returns original identity and bag, duplicate active login rejected.
+6. Save and stop server, restart with same save directory; resume old campaign. Second survivor enters the new room code and clicks their saved Resume multiplayer button; isolated rooms remain isolated.
+7. Test corrupted offline and server checkpoint copies using a temporary test profile/directory (never corrupt only real save). Restore fails clearly; valid previous files are not overwritten by invalid writes. Verify unauthorized saved-world resume rejected.
+8. Run normal dev and production preview, verify responsive save UI and /health phase 10. Run npm ci && npm run verify && npm audit before publication.
+
+## Limitations
+Single-process, local disk JSON only, no cloud sync or account system. Credentials cannot be recovered if browser storage is cleared; no slot eviction, no automatic cross-device migration, no backup rotation. Autosave crash loss is up to the checkpoint interval under normal operation, longer if storage errors occur. Atomic rename is not a guarantee against filesystem/hardware failure. Use a separate backup directory for long campaigns. No background simulation when no player is connected.

@@ -46,6 +46,9 @@ export function validatePlacement(p:Placement,actor:Vec,bag:readonly Stack[],str
 }
 export function repairTarget(actor:Vec,structures:readonly StructureView[]):StructureView|undefined{return structures.filter(s=>s.health<RECIPES[s.kind].health&&Math.min(...pieces(s).map(o=>distanceTo(actor,o)))<=REPAIR_RANGE&&lineClear(actor,s,structureObstacles(structures.filter(q=>q.id!==s.id)))).sort((a,b)=>Math.hypot(a.x-actor.x,a.z-actor.z)-Math.hypot(b.x-actor.x,b.z-actor.z))[0];}
 export class ConstructionState{
+ save(){return {structures:this.snapshot(),serial:this.serial};}
+ restore(data:ReturnType<ConstructionState['save']>){this.structures=new Map(data.structures.map(s=>[s.id,{...s}]));this.serial=data.serial;}
+
  private structures=new Map<string,StructureView>();private serial=0;
  snapshot():StructureView[]{return [...this.structures.values()].map(s=>({...s}));}
  obstacles(){return structureObstacles(this.snapshot());}
