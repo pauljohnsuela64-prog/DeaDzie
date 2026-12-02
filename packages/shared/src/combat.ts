@@ -1,11 +1,13 @@
 import {nightDifficulty} from './campaign.ts';
 import {advance,blocked,WALK_SPEED,OBSTACLES,type Obstacle,type Vec} from './world.ts';
-import type {Stack} from './loot.ts';
+import type {Stack,ItemId} from './loot.ts';
 import {pieces,structureObstacles,distanceTo,lineClear,type ConstructionState} from './construction.ts';
 import type {Vitals} from './survival.ts';
-export type Weapon='fists'|'bat'|'pipe'|'shotgun';
-export const WEAPONS={fists:{label:'Fists',damage:12,range:1.7,cooldown:.55},bat:{label:'Baseball bat',damage:28,range:2.2,cooldown:.75},pipe:{label:'Metal pipe',damage:24,range:2,cooldown:.65},shotgun:{label:'Shotgun',damage:65,range:10,cooldown:1.2}} as const;
-export const ZOMBIES={walker:{health:50,speed:1.55,damage:8,detect:10,cooldown:1.35},runner:{health:65,speed:3.2,damage:12,detect:13,cooldown:1}} as const;
+export const WEAPONS={fists:{label:'Fists',damage:12,range:1.7,cooldown:.55},bat:{label:'Baseball bat',damage:28,range:2.2,cooldown:.75},pipe:{label:'Metal pipe',damage:24,range:2,cooldown:.65},shotgun:{label:'Shotgun',damage:65,range:10,cooldown:1.2},katana:{label:'Katana',damage:40,range:2.3,cooldown:.8},knife:{label:'Knife',damage:18,range:1.5,cooldown:.4},machete:{label:'Machete',damage:34,range:2.1,cooldown:.7},ak47:{label:'AK-47',damage:36,range:13,cooldown:.45},m4:{label:'M4',damage:32,range:14,cooldown:.4},sniper:{label:'Sniper rifle',damage:85,range:20,cooldown:1.8}} as const;
+export type Weapon=keyof typeof WEAPONS;
+export function weaponAmmo(w:Weapon):ItemId|null{return w==='shotgun'?'shell':w==='ak47'||w==='m4'?'rifleAmmo':w==='sniper'?'sniperAmmo':null;}
+export const ZOMBIES={walker:{health:50,speed:1.55,damage:8,detect:10,cooldown:1.35},runner:{health:65,speed:3.2,damage:12,detect:13,cooldown:1},brute:{health:160,speed:1.15,damage:20,detect:11,cooldown:1.6},hunter:{health:90,speed:3.7,damage:16,detect:16,cooldown:1.1}} as const;
+export const ZOMBIE_LABELS:Record<ZombieKind,string>={walker:'Walker',runner:'Runner',brute:'Brute',hunter:'Night Hunter'};
 export type ZombieKind=keyof typeof ZOMBIES;
 export type ZombieView=Vec & {id:string;kind:ZombieKind;health:number;facing:number;moving:boolean};
 export type Combatant=Vec & {id:string;vitals:Vitals;equipped:Weapon;kills:number;attackCooldown:number};
@@ -49,21 +51,34 @@ export class CombatState{
   this.wave++;
   const safe=NIGHT_SPAWNS.filter(p=>!blocked(p,obstacles)&&players.every(q=>Math.hypot(p.x-q.x,p.z-q.z)>5)&&[...this.enemies.values()].every(q=>Math.hypot(p.x-q.x,p.z-q.z)>2));
   for(const [i,p] of safe.slice(0,Math.min(12,NIGHT_WAVE_SIZE+Math.floor((this.difficulty-1)*6+1e-6))).entries()){
-   const kind:ZombieKind=i<4?'runner':'walker',id=`night-${this.wave}-${i+1}`;
+   const kind:ZombieKind=i===4&&this.difficulty>=1.1?'brute':i===5&&this.difficulty>=1.2?'hunter':i<4?'runner':'walker',id=`night-${this.wave}-${i+1}`;
    this.enemies.set(id,{...p,id,kind,health:ZOMBIES[kind].health,facing:0,moving:false,cooldown:0,nightWave:true});
   }
  }
  equip(p:Combatant,raw:unknown,bag:readonly Stack[]):boolean{if(p.vitals.health<=0||!isWeapon(raw)||!hasWeapon(raw,bag))return false;p.equipped=raw;return true;}
- attack(p:Combatant,bag:readonly Stack[],spendShell:()=>boolean,obstacles:readonly Obstacle[]=OBSTACLES):boolean{
+ attack(p:Combatant,bag:readonly Stack[],spendAmmo:(item:ItemId)=>boolean,obstacles:readonly Obstacle[]=OBSTACLES):boolean{
   if(p.vitals.health<=0||p.attackCooldown>0||!hasWeapon(p.equipped,bag))return false;
-  if(p.equipped==='shotgun'&&!spendShell())return false;
+  const ammo=weaponAmmo(p.equipped);if(ammo&&!spendAmmo(ammo))return false;
   const weapon=WEAPONS[p.equipped];p.attackCooldown=weapon.cooldown;
   const target=nearestTarget(p,this.snapshot(),p.equipped,obstacles);if(!target)return true;
   const z=this.enemies.get(target.id)!;z.health=Math.max(0,z.health-weapon.damage);if(!z.health){this.enemies.delete(z.id);p.kills++;this.killCount++;}return true;
  }
  tick(players:readonly Combatant[],seconds:number,construction?:ConstructionState){
   const dt=Number.isFinite(seconds)?Math.max(0,Math.min(.1,seconds)):0;if(!dt)return;
-  this.elapsed+=dt;for(const p of players)p.attackCooldown=Math.max(0,p.attackCooldown-dt);
+  const pulse=Math.floor(this.elapsed+dt)>Math.floor(this.elapsed);this.elapsed+=dt;
+  if(construction&&this.safeSeconds<=0){
+   for(const s of construction.snapshot()){
+    if(s.kind!=='trap'&&s.kind!=='mine'&&s.kind!=='sentry')continue;
+    if(s.kind==='sentry'&&!pulse)continue;
+    const obstacles=construction.obstacles(s.id),range=s.kind==='sentry'?8:s.kind==='mine'?2.4:1.1;
+    const targets=this.snapshot().filter(z=>Math.hypot(z.x-s.x,z.z-s.z)<=range&&visible(s,z,obstacles)).sort((a,b)=>Math.hypot(a.x-s.x,a.z-s.z)-Math.hypot(b.x-s.x,b.z-s.z));
+    if(!targets.length)continue;
+    const hits=s.kind==='mine'?targets:targets.slice(0,1);
+    for(const target of hits){const z=this.enemies.get(target.id);if(!z)continue;z.health=Math.max(0,z.health-(s.kind==='mine'?65:s.kind==='trap'?40:18));if(!z.health){this.enemies.delete(z.id);this.killCount++;}}
+    if(s.kind!=='sentry')construction.damage(s.id,s.health);
+   }
+  }
+  for(const p of players)p.attackCooldown=Math.max(0,p.attackCooldown-dt);
   for(const z of this.enemies.values()){
    z.moving=false;z.cooldown=Math.max(0,z.cooldown-dt);if(this.safeSeconds>0)continue;
    const spec=ZOMBIES[z.kind];let target:Combatant|undefined,dist:number=spec.detect*(this.night?NIGHT_MULTIPLIERS.detect*this.difficulty:1);
@@ -81,7 +96,7 @@ export class CombatState{
     const other=[...OBSTACLES,...structures.flatMap(q=>q.id===s.id?pieces(q).filter(k=>k.x!==o.x||k.z!==o.z||k.w!==o.w||k.d!==o.d):pieces(q))];
     if(!lineClear(z,{x:tx,z:tz},other))continue;
     z.facing=Math.atan2(z.x-tx,z.z-tz);
-    if(d<=ATTACK_RANGE){if(z.cooldown<=0){construction.damage(s.id,spec.damage*(this.night?NIGHT_MULTIPLIERS.damage*this.difficulty:1));z.cooldown=spec.cooldown;}continue;}
+    if(d<=ATTACK_RANGE){if(z.cooldown<=0){construction.damage(s.id,(z.kind==='brute'?1.5:1)*spec.damage*(this.night?NIGHT_MULTIPLIERS.damage*this.difficulty:1));z.cooldown=spec.cooldown;}continue;}
     const scale=spec.speed*(this.night?NIGHT_MULTIPLIERS.speed*Math.min(1.25,this.difficulty):1)/WALK_SPEED;const next=advance(z,{x:(tx-z.x)/d*scale,z:(tz-z.z)/d*scale},false,dt,obstacles);z.moving=Math.hypot(next.x-z.x,next.z-z.z)>.0001;z.x=next.x;z.z=next.z;continue;
    }
    if(dist>0)z.facing=Math.atan2(z.x-target.x,z.z-target.z);

@@ -37,3 +37,7 @@ See [Phase 10](PHASE_10.md) for storage paths, resume credentials, validation, t
 ## Phase 11
 
 The renderer is loaded asynchronously, as is the multiplayer client SDK on connection. Graphics preferences are independent of world checkpoint schema. Shared box geometry lifetime is scoped to the renderer; dynamic models reuse geometry. HUD rendering is sampled at 10 Hz. The offline adapter runs 50 ms simulation steps and reports whether it advanced; visible rendering does not change server simulation.
+
+## Phase 12 — Content expansion
+
+See [Phase 12](PHASE_12.md) for expanded content, save compatibility, verification and acceptance criteria. The server retains authority over damage, inventories and construction; no new dependencies or message types.

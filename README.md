@@ -2,11 +2,11 @@
 
 Cooperative browser-based low-poly 3D zombie survival game. Start with nothing, scavenge in daylight, defend at night, and survive 100 days together.
 
-**Current milestone: Phase 11 — playable prototype (acceptance pending).** Explore, loot, manage survival needs and fight Walkers and Runners with friends.
+**Current milestone: Phase 12 — content expansion (acceptance pending).** Explore, loot, manage survival needs and fight Walkers and Runners with friends.
 
 ## Local setup
 
-Node.js 24 recommended (22.12+ supported). From repository root, run `npm ci` and `npm run verify` using the existing merged lockfile. Phase 11 does not change dependencies. After verification, open two terminals:
+Node.js 24 recommended (22.12+ supported). From repository root, run `npm ci` and `npm run verify` using the existing merged lockfile. Phase 12 does not change dependencies. After verification, open two terminals:
 
 ```sh
 npm run dev:server
@@ -62,3 +62,7 @@ See [Phase 10](docs/PHASE_10.md) for storage paths, resume credentials, validati
 ## Phase 11 — Optimization
 
 Choose Auto, Low, Balanced or High graphics in the game. Inventory and construction controls are below the viewport; use Focus game to return keyboard control to the scene. See [Phase 11](docs/PHASE_11.md) for verification and performance measurement.
+
+## Phase 12 — Content expansion
+
+See [Phase 12](docs/PHASE_12.md) for expanded equipment, consumables, nighttime enemies, supply sites, construction recipes, save compatibility and acceptance testing.

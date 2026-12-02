@@ -52,7 +52,7 @@ export class World {
  private clock:WorldClock;
  private construction=new ConstructionState();
  private recruits=new RecruitState();
-  constructor(random:()=>number=Math.random,combat:CombatState=new CombatState(),cycle:CycleConfig=DEFAULT_CYCLE,days:unknown=DEFAULT_CAMPAIGN_DAYS){this.random=random;this.cycle=cycle;this.loot=new LootState(random);this.loot.addConstructionSupplies();this.loot.prepareRefills();this.combat=combat;this.clock=new WorldClock(cycle);this.campaign=new CampaignState(days);}
+  constructor(random:()=>number=Math.random,combat:CombatState=new CombatState(),cycle:CycleConfig=DEFAULT_CYCLE,days:unknown=DEFAULT_CAMPAIGN_DAYS){this.random=random;this.cycle=cycle;this.loot=new LootState(random);this.loot.addConstructionSupplies();this.loot.addExpansionSupplies();this.loot.prepareRefills();this.combat=combat;this.clock=new WorldClock(cycle);this.campaign=new CampaignState(days);}
   join(id:string,name:unknown):PlayerView {
     if(!this.campaign.active)throw new Error('Campaign finished; wait for a new run');
     if(this.players.has(id)||this.players.size>=MAX_PLAYERS)throw new Error('Room full or duplicate player');
@@ -74,7 +74,7 @@ export class World {
     p.view.vitals=next;return true;
   }
   equip(id:string,raw:unknown){if(!this.campaign.active||this.suspended.has(id))return false;const p=this.players.get(id);return !!p&&this.combat.equip(p.view,raw,this.loot.inventory(id));}
-  attack(id:string,raw:unknown=null){if(!this.campaign.active||this.suspended.has(id))return false;const p=this.players.get(id);return raw==null&&!!p&&this.combat.attack(p.view,this.loot.inventory(id),()=>this.loot.spend(id,'shell'),this.construction.obstacles());}
+  attack(id:string,raw:unknown=null){if(!this.campaign.active||this.suspended.has(id))return false;const p=this.players.get(id);return raw==null&&!!p&&this.combat.attack(p.view,this.loot.inventory(id),ammo=>this.loot.spend(id,ammo),this.construction.obstacles());}
   build(id:string,raw:unknown){if(!this.campaign.active||this.suspended.has(id))return 'Campaign finished or survivor disconnected';const p=this.players.get(id);if(!p||p.view.vitals.health<=0)return 'Survivor unavailable';const result=this.construction.build(raw,p.view,this.loot.inventory(id),[...[...this.players.values()].map(q=>q.view),...this.combat.snapshot(),...this.recruits.snapshot().filter(n=>n.health>0)],this.loot.snapshot(),cost=>this.loot.spendMany(id,cost));if(result.startsWith('Built '))this.campaign.recordBuild();return result;}
   repair(id:string,raw:unknown){if(!this.campaign.active||this.suspended.has(id))return 'Campaign finished or survivor disconnected';const p=this.players.get(id);if(!p||p.view.vitals.health<=0)return 'Survivor unavailable';return this.construction.repair(raw,p.view,cost=>this.loot.spendMany(id,cost));}
   recruit(id:string,raw:unknown){if(!this.campaign.active||this.suspended.has(id))return 'Campaign finished or survivor disconnected';const p=this.players.get(id);const result=p?this.recruits.recruit(p.view,raw,this.construction.obstacles()):'Survivor unavailable';if(result.startsWith('Recruited ')&&typeof raw==='string')this.campaign.recordRescue(raw);return result;}
@@ -88,7 +88,7 @@ export class World {
   private resetWorld(){
     const previous=this.campaign.snapshot(),members=[...this.players.values()].map(p=>({id:p.view.id,name:p.view.name}));
     const dormant=new Set(this.suspended);this.suspended.clear();this.players.clear();this.now=0;this.refillElapsed=0;
-    this.loot=new LootState(this.random);this.loot.addConstructionSupplies();this.loot.prepareRefills();this.combat=new CombatState();
+    this.loot=new LootState(this.random);this.loot.addConstructionSupplies();this.loot.addExpansionSupplies();this.loot.prepareRefills();this.combat=new CombatState();
     this.construction=new ConstructionState();this.recruits=new RecruitState();this.clock=new WorldClock(this.cycle);
     this.campaign=new CampaignState(previous.targetDays,previous.run+1);
     for(const member of members){this.join(member.id,member.name);if(dormant.has(member.id))this.suspend(member.id);}

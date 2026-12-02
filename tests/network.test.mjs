@@ -16,6 +16,7 @@ test('real WebSocket rooms: create, join, loot, drop, consume, combat, move, cap
   const b=await c.joinById(a.roomId,{name:'Bravo'});rooms.push(b);let wb;b.onMessage('world',v=>wb=v);
   await waitFor(()=>wa?.players.length===2&&wb?.players.length===2);const p=wa.players.find(p=>p.id===a.sessionId);assert.equal(p.name,'Alpha');
   assert.deepEqual(wa.inventory,[]);assert.deepEqual(wb.inventory,[]);
+  for(const item of ['burger','katana','m4','sniperAmmo']){assert.ok(wa.loot.some(l=>l.item===item));assert.ok(wb.loot.some(l=>l.item===item));}
   assert.equal(wa.zombies.length,6);assert.deepEqual(wa.zombies,wb.zombies);
   a.send('equip','shotgun');a.send('attack',{damage:999});await delay(120);
   assert.equal(wa.players.find(q=>q.id===a.sessionId).equipped,'fists');assert.equal(wa.players.find(q=>q.id===a.sessionId).attackCooldown,0);

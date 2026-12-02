@@ -1,5 +1,5 @@
 import {advance,blocked,OBSTACLES,WALK_SPEED,type Vec,type Obstacle} from './world.ts';
-import {CombatState,WEAPONS,nearestTarget,isWeapon,type Combatant,type Weapon} from './combat.ts';
+import {CombatState,WEAPONS,nearestTarget,isWeapon,weaponAmmo,type Combatant,type Weapon} from './combat.ts';
 import {freshVitals} from './survival.ts';
 import {lineClear} from './construction.ts';
 import type {ItemId,Stack} from './loot.ts';
@@ -34,7 +34,7 @@ export class RecruitState {
   if(!raw||typeof raw!=='object')return 'Invalid transfer';const v=raw as Record<string,unknown>,n=this.target(v.id);
   if(actor.vitals.health<=0||!n||n.owner!==actor.id||n.vitals.health<=0)return 'Survivor unavailable';
   if(!recruitReach(actor,n,obstacles))return 'Move closer to the survivor';
-  if(v.item==='shell') {if(n.equipped!=='shotgun')return 'Equip survivor with a shotgun first';if(n.shells>=AMMO_LIMIT)return 'Survivor ammunition full';if(!spend('shell'))return 'Item not owned';n.shells++;return `Gave shell to ${n.name}`;}
+  if(v.item==='shell'||v.item==='rifleAmmo'||v.item==='sniperAmmo') {if(weaponAmmo(n.equipped)!==v.item)return 'Equip survivor with a matching weapon first';if(n.shells>=AMMO_LIMIT)return 'Survivor ammunition full';if(!spend(v.item))return 'Item not owned';n.shells++;return `Gave ${v.item} to ${n.name}`;}
   if(!isWeapon(v.item)||v.item==='fists')return 'Invalid transfer';
   if(n.equipped!=='fists')return 'Survivor already armed';
   if(!spend(v.item))return 'Item not owned';n.equipped=v.item;return `Armed ${n.name}`;
