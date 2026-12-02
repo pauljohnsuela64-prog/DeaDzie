@@ -43,3 +43,7 @@ Run `npm ci && npm run verify && npm audit` (84 foundation/simulation tests and 
 ## Phase 07
 
 Run `npm ci && npm run verify && npm audit` with both servers stopped. Expected 98 simulation/foundation tests and 3 real WebSocket integration tests. The new simulation cases cover resource supply, grid validation, station requirement, overlap/occupancy rejection, atomic costs, cap, movement/loot/combat collision, shelter entrance, repair, destruction, zombie damage, room isolation and dead/unknown clients. The new WebSocket case builds a table using real pickups, checks duplicate rejection, private cost deduction, synchronized structures, full-health repair rejection and room isolation. Follow [Phase 07](PHASE_07.md) for eight manual checks.
+
+## Phase 08
+
+Run `npm ci && npm run verify && npm audit`. Expected 112 foundation/simulation tests and four real WebSocket integration tests. New tests cover spawn safety, ownership, proximity, command validation, follow/stay/defend, obstacle collision, transfers, ammunition, damage, death, release and room isolation. The new network test uses actual clients and authoritative movement to recruit, reject non-owner commands, synchronize orders and release ownership on leave. Follow [Phase 08 manual acceptance](PHASE_08.md).
