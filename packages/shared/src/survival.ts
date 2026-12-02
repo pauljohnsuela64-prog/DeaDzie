@@ -1,16 +1,19 @@
 import {advance,OBSTACLES,type Obstacle,type Vec} from './world.ts';
-import type {ItemId} from './loot.ts';
+import {ITEMS,isItem,type ItemId} from './loot.ts';
 export type Vitals={health:number;hunger:number;thirst:number;stamina:number;exhausted:boolean};
 export const SURVIVAL={hungerPerSecond:.2,thirstPerSecond:.3,sprintDrain:18,staminaRecovery:12,exhaustionRecovery:25,starvationDamage:3,dehydrationDamage:5,breadRestore:35,waterRestore:45} as const;
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 export const freshVitals=():Vitals=>({health:100,hunger:100,thirst:100,stamina:100,exhausted:false});
 export function consumableEffect(v:Vitals,item:unknown):Vitals|null{
   if(v.health<=0)return null;
-  if(item==='bread'&&v.hunger<100)return {...v,hunger:clamp(v.hunger+SURVIVAL.breadRestore)};
-  if(item==='water'&&v.thirst<100)return {...v,thirst:clamp(v.thirst+SURVIVAL.waterRestore)};
+  if(!isItem(item))return null;
+  const food:Partial<Record<ItemId,number>>={bread:35,burger:50,pizza:45,fruit:25};
+  const drink:Partial<Record<ItemId,number>>={water:45,cola:30,beer:15};
+  if(food[item]&&v.hunger<100)return {...v,hunger:clamp(v.hunger+food[item]!)};
+  if(drink[item]&&v.thirst<100)return {...v,thirst:clamp(v.thirst+drink[item]!)};
   return null;
 }
-export function isConsumable(item:ItemId):boolean{return item==='bread'||item==='water';}
+export function isConsumable(item:ItemId):boolean{return ITEMS[item].category==='food'||ITEMS[item].category==='drink';}
 // Same bounded movement and needs simulation on the authoritative server and in offline practice.
 export function stepSurvivor(v:Vitals,pos:Vec,dir:Vec,wantsSprint:boolean,seconds:number,obstacles:readonly Obstacle[]=OBSTACLES){
   const dt=Number.isFinite(seconds)?Math.max(0,Math.min(.1,seconds)):0;

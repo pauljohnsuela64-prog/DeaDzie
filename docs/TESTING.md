@@ -59,3 +59,7 @@ See [Phase 10](PHASE_10.md) for storage paths, resume credentials, validation, t
 ## Phase 11
 
 Run `npm ci && npm run verify && npm audit`. Expected 154 foundation/simulation tests and six real WebSocket tests. See [Phase 11 acceptance](PHASE_11.md). GPU frame rates and production bundle sizes must be measured on actual hardware; no new dependencies or save-schema changes.
+
+## Phase 12 — Content expansion
+
+See [Phase 12](PHASE_12.md) for expanded content, save compatibility, verification and acceptance criteria. The server retains authority over damage, inventories and construction; no new dependencies or message types.

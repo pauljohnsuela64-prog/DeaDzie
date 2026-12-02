@@ -2,9 +2,9 @@ import {QualityController,PROFILES,pixelRatio,type Quality,type GraphicsStatus} 
 import {recruitReach,type RecruitView,type Order} from '../../../packages/shared/src/recruits.ts';
 import {WorldClock,daylight,type ClockView} from '../../../packages/shared/src/clock.ts';
 import * as T from 'three';
-import {RECIPES,pieces,previewPlacement,validatePlacement,structureObstacles,repairTarget,type StructureKind,type StructureView,type Placement} from '../../../packages/shared/src/construction.ts';
+import {RECIPES,pieces,footprint,previewPlacement,validatePlacement,structureObstacles,repairTarget,type StructureKind,type StructureView,type Placement} from '../../../packages/shared/src/construction.ts';
 import {movement,OBSTACLES,BUILDINGS,SPAWN,type Obstacle} from '../../../packages/shared/src/world.ts';
-import {ITEMS,nearestLoot,type LootView,type Stack,type ItemId} from '../../../packages/shared/src/loot.ts';
+import {ITEMS,SUPPLY_SITES,nearestLoot,type LootView,type Stack,type ItemId} from '../../../packages/shared/src/loot.ts';
 import {freshVitals,type Vitals} from '../../../packages/shared/src/survival.ts';
 import {WEAPONS,ZOMBIES,nearestTarget,type Weapon,type ZombieView} from '../../../packages/shared/src/combat.ts';
 import type {Session} from './network';
@@ -33,7 +33,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   const ambient=new T.HemisphereLight(0xe8f0db,0x424c37,2.1);scene.add(ambient);
   const daySky=new T.Color(0xa5b6aa),nightSky=new T.Color(0x17243c),sky=new T.Color();
   const sun=new T.DirectionalLight(0xffe2b4,2.7);sun.position.set(-18,30,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:90});sun.shadow.normalBias=.035;scene.add(sun);
-  const mats={grass:material(0x71805a),road:material(0x777b70),dirt:material(0x91866b),concrete:material(0x999688),wall:material(0x727c65),roof:material(0x464c43),door:material(0x554b39),glass:material(0x344b4c),wood:material(0x69513b),leaves:material(0x435d3c),leaves2:material(0x546b42),crate:material(0x91744d),coat:material(0x6b7257),pants:material(0x353a35),skin:material(0xd2ab88),boots:material(0x292c28),accent:material(0xc5b17b),walker:material(0x697d40),runner:material(0xa04e3e),infected:material(0x9abf78)};
+  const mats={grass:material(0x71805a),road:material(0x777b70),dirt:material(0x91866b),concrete:material(0x999688),wall:material(0x727c65),roof:material(0x464c43),door:material(0x554b39),glass:material(0x344b4c),wood:material(0x69513b),leaves:material(0x435d3c),leaves2:material(0x546b42),crate:material(0x91744d),coat:material(0x6b7257),pants:material(0x353a35),skin:material(0xd2ab88),boots:material(0x292c28),accent:material(0xc5b17b),walker:material(0x697d40),runner:material(0xa04e3e),brute:material(0x82735b),hunter:material(0x575a78),infected:material(0x9abf78)};
   const boxes=new Map<string,T.BoxGeometry>();
   function geometry(w:number,h:number,d:number){const key=`${w}/${h}/${d}`;let g=boxes.get(key);if(!g){g=new T.BoxGeometry(w,h,d);boxes.set(key,g);}return g;}
   function box(parent:T.Object3D,w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material,shadow=true){const mesh=new T.Mesh(geometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
@@ -42,6 +42,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   for(const x of [-7,7])for(const z of [-9,8])box(scene,6,.02,9,x,.017,z,mats.dirt,false);
   for(let z=-31;z<34;z+=5){if(Math.abs(z)>3)box(scene,.12,.02,2.2,0,.029,z,mats.accent,false);}
   for(let x=-31;x<34;x+=5){if(Math.abs(x)>4)box(scene,2.2,.02,.12,x,.03,0,mats.accent,false);}
+  for(const site of SUPPLY_SITES){box(scene,5,.035,5,site.x,.025,site.z,mats.dirt,false);box(scene,3,.04,.14,site.x,.05,site.z,mats.accent,false);box(scene,.14,.04,3,site.x,.05,site.z,mats.accent,false);}
   const blockers:T.Mesh[]=[];
   function obstacle(o:Obstacle){
     const group=new T.Group();group.position.set(o.x,0,o.z);scene.add(group);
@@ -92,7 +93,8 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   const bat=box(hand,.12,.75,.12,0,-.53,-.14,mats.wood);bat.name='held-bat';bat.visible=false;
   const pipe=box(hand,.12,.65,.12,0,-.51,-.14,mats.concrete);pipe.name='held-pipe';pipe.visible=false;
   const gun=box(hand,.16,.16,.86,0,-.48,-.43,mats.pants);gun.name='held-shotgun';gun.visible=false;
-  function showWeapon(model:T.Group,weapon:Weapon){for(const id of ['bat','pipe','shotgun']){const mesh=model.getObjectByName(`held-${id}`);if(mesh)mesh.visible=weapon===id;}}
+  for(const id of ['katana','knife','machete','ak47','m4','sniper'] as const){const ranged=id==='ak47'||id==='m4'||id==='sniper';const m=box(hand,ranged?.17:.09,ranged?.16:id==='knife'?.3:.85,ranged?id==='sniper'?1.15:.8:.12,0,-.5,-.25,ranged?mats.pants:mats.concrete);m.name=`held-${id}`;m.visible=false;}
+  function showWeapon(model:T.Group,weapon:Weapon){for(const id of Object.keys(WEAPONS)){const mesh=model.getObjectByName(`held-${id}`);if(mesh)mesh.visible=weapon===id;}}
   const others=new Map<string,{model:T.Group;label:T.Sprite;texture:T.CanvasTexture;gait:number}>();
   function removeOther(id:string,map=others){const entry=map.get(id);if(!entry)return;scene.remove(entry.model);entry.texture.dispose();(entry.label.material as T.SpriteMaterial).dispose();map.delete(id);}
   function addOther(id:string,name:string,map=others){
@@ -124,13 +126,13 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   function removeZombie(id:string){const e=zombieModels.get(id);if(!e)return;scene.remove(e.model);zombieModels.delete(id);}
   function syncZombies(zombies:ZombieView[],dt:number){
     const seen=new Set<string>();for(const z of zombies){seen.add(z.id);let e=zombieModels.get(z.id);
-      if(!e){const model=new T.Group(),coat=mats[z.kind];scene.add(model);model.position.set(z.x,0,z.z);
+      if(!e){const model=new T.Group(),coat=mats[z.kind];if(z.kind==='brute')model.scale.set(1.35,1.3,1.35);if(z.kind==='hunter')model.scale.set(.85,1.1,.85);scene.add(model);model.position.set(z.x,0,z.z);
         box(model,.59,.75,.39,0,1.08,0,coat);box(model,.39,.42,.38,0,1.67,0,mats.infected);box(model,.25,.07,.05,0,1.67,-.2,mats.pants);
         const legs=[-.16,.16].map(x=>{const g=new T.Group();g.position.set(x,.73,0);model.add(g);box(g,.24,.7,.25,0,-.35,0,mats.pants);return g;});
         for(const x of [-.4,.4])box(model,.19,.19,.66,x,1.28,-.24,mats.infected);
         const bar=box(model,.9,.09,.07,0,2.07,0,healthMat,false);e={model,bar,legs,gait:0};zombieModels.set(z.id,e);
       }else e.model.position.lerp(new T.Vector3(z.x,0,z.z),Math.min(1,dt*18));
-      e.model.rotation.y=z.facing;e.bar.scale.x=Math.max(.02,z.health/ZOMBIES[z.kind].health);e.gait=z.moving?e.gait+dt*(z.kind==='runner'?12:6):0;e.legs.forEach((l,i)=>l.rotation.x=Math.sin(e.gait)*(i===0?1:-1)*.48);
+      e.model.rotation.y=z.facing;e.bar.scale.x=Math.max(.02,z.health/ZOMBIES[z.kind].health);e.gait=z.moving?e.gait+dt*(z.kind==='runner'||z.kind==='hunter'?12:6):0;e.legs.forEach((l,i)=>l.rotation.x=Math.sin(e.gait)*(i===0?1:-1)*.48);
     }for(const id of zombieModels.keys())if(!seen.has(id))removeZombie(id);
   }
   // Structures render from authoritative snapshots, using the same collision pieces as simulation.
@@ -142,7 +144,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   function removeBuilt(id:string){const e=builtModels.get(id);if(!e)return;destroyModel(e.model);for(const mesh of e.solid){const i=blockers.indexOf(mesh);if(i>=0)blockers.splice(i,1);}builtModels.delete(id);}
   function syncStructures(items:StructureView[]){
     const seen=new Set<string>();for(const s of items){seen.add(s.id);let entry=builtModels.get(s.id);
-      if(!entry){const model=new T.Group();scene.add(model);const solid=pieces(s).map(o=>box(model,o.w,o.h,o.d,o.x,o.h/2,o.z,s.kind==='table'?tableMaterial:builtMaterial));blockers.push(...solid);
+      if(!entry){const model=new T.Group();scene.add(model);const solid=pieces(s).map(o=>box(model,o.w,o.h,o.d,o.x,o.h/2,o.z,s.kind==='table'?tableMaterial:builtMaterial));blockers.push(...solid);if(s.kind==='trap'||s.kind==='mine'){const o=footprint(s);box(model,o.w,o.h,o.d,o.x,o.h/2,o.z,s.kind==='trap'?mats.wood:mats.concrete); }else if(s.kind==='sentry'){box(model,.25,.25,.9,s.x,1.45,s.z,mats.pants); }
         // A cutaway roof remains visible outside, but is hidden near the player to preserve camera readability.
         const roof=s.kind==='shelter'?box(model,3.35,.16,3.35,s.x,2.22,s.z,builtMaterial):undefined;
         const bar=box(model,1.1,.08,.08,s.x,RECIPES[s.kind].h+.3,s.z,barMaterial,false);entry={model,solid,roof,bar};builtModels.set(s.id,entry);
@@ -156,7 +158,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
     return {placement,error:validatePlacement(placement,position,bagNow(),structuresNow(),occupied,lootNow())};
   }
   function syncGhost(){const p=buildPreview(),key=p?JSON.stringify(p.placement)+String(!!p.error):'';if(key===ghostKey)return;ghostKey=key;if(ghost){destroyModel(ghost);ghost=null;}if(!p)return;
-    ghost=new T.Group();scene.add(ghost);for(const o of pieces(p.placement))box(ghost,o.w,o.h,o.d,o.x,o.h/2,o.z,p.error?invalidGhost:validGhost,false);
+    ghost=new T.Group();scene.add(ghost);for(const o of (pieces(p.placement).length?pieces(p.placement):[footprint(p.placement)]))box(ghost,o.w,o.h,o.d,o.x,o.h/2,o.z,p.error?invalidGhost:validGhost,false);
   }
   function selectBuild(kind:StructureKind|null){buildKind=kind;buildMessage='';canvas.focus({preventScroll:true});}
   function rotateBuild(){buildRotation=buildRotation===0?1:0;canvas.focus({preventScroll:true});}

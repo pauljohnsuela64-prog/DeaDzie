@@ -1,7 +1,7 @@
 import {BUILDINGS,OBSTACLES,SPAWN,WORLD_HALF,PLAYER_RADIUS,blocked,type Vec,type Obstacle} from './world.ts';
 import type {ItemId,Stack} from './loot.ts';
 export type Cost=Partial<Record<ItemId,number>>;
-export const RECIPES={table:{label:'Crafting table',cost:{wood:3,scrap:1},w:1.5,d:1,h:1.05,health:100},wall:{label:'Wooden wall',cost:{wood:2},w:2.4,d:.28,h:2.2,health:120},barricade:{label:'Barricade',cost:{wood:2,scrap:1},w:2.4,d:.65,h:1.25,health:160},shelter:{label:'Shelter module',cost:{wood:4,stone:2},w:3.2,d:3.2,h:2.1,health:220}} as const;
+export const RECIPES={table:{label:'Crafting table',cost:{wood:3,scrap:1},w:1.5,d:1,h:1.05,health:100},wall:{label:'Wooden wall',cost:{wood:2},w:2.4,d:.28,h:2.2,health:120},barricade:{label:'Barricade',cost:{wood:2,scrap:1},w:2.4,d:.65,h:1.25,health:160},shelter:{label:'Shelter module',cost:{wood:4,stone:2},w:3.2,d:3.2,h:2.1,health:220},trap:{label:'Spike trap',cost:{wood:2,stone:1},w:1,d:1,h:.18,health:40},mine:{label:'Game mine',cost:{scrap:2,stone:1},w:.6,d:.6,h:.12,health:30},sentry:{label:'Sentry',cost:{scrap:3,wood:2,stone:1},w:1,d:1,h:1.4,health:140}} as const;
 export type StructureKind=keyof typeof RECIPES;
 export type Placement=Vec & {kind:StructureKind;rotation:0|1};
 export type StructureView=Placement & {id:string;health:number};
@@ -14,6 +14,7 @@ export function parsePlacement(raw:unknown):Placement|null{
 }
 export function footprint(p:Placement):Obstacle{const r=RECIPES[p.kind];return {x:p.x,z:p.z,w:p.rotation?r.d:r.w,d:p.rotation?r.w:r.d,h:r.h,kind:'wall'};}
 export function pieces(p:Placement):Obstacle[]{
+ if(p.kind==='trap'||p.kind==='mine')return [];
  if(p.kind!=='shelter')return [footprint(p)];
  // Three solid walls and an open front; quarter-turn rotates the complete module.
  const parts=[{x:-1.46,z:0,w:.28,d:3.2},{x:1.46,z:0,w:.28,d:3.2},{x:0,z:-1.46,w:3.2,d:.28}];
@@ -51,7 +52,7 @@ export class ConstructionState{
 
  private structures=new Map<string,StructureView>();private serial=0;
  snapshot():StructureView[]{return [...this.structures.values()].map(s=>({...s}));}
- obstacles(){return structureObstacles(this.snapshot());}
+ obstacles(exclude?:string){return structureObstacles(this.snapshot().filter(s=>s.id!==exclude));}
  build(raw:unknown,actor:Vec,bag:readonly Stack[],occupied:readonly Vec[],loot:readonly Vec[],spend:(cost:Cost)=>boolean):string{
   const p=parsePlacement(raw);if(!p)return 'Invalid placement';const error=validatePlacement(p,actor,bag,this.snapshot(),occupied,loot);if(error)return error;
   if(!spend(RECIPES[p.kind].cost))return 'Not enough materials';const id=`structure-${++this.serial}`;this.structures.set(id,{...p,id,health:RECIPES[p.kind].health});return `Built ${RECIPES[p.kind].label}`;

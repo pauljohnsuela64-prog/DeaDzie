@@ -1,5 +1,5 @@
 import {BUILDINGS,blocked,OBSTACLES,type Obstacle,type Vec} from './world.ts';
-export const ITEMS={bread:{label:'Bread',category:'food',color:0xd9a15f},water:{label:'Water',category:'drink',color:0x57b7ec},bat:{label:'Baseball bat',category:'weapon',color:0xb8a079},pipe:{label:'Metal pipe',category:'weapon',color:0xa5b5bd},shotgun:{label:'Shotgun',category:'weapon',color:0x65748b},shell:{label:'Shotgun shell',category:'ammo',color:0xe2a34f},wood:{label:'Wood',category:'material',color:0x93653c},stone:{label:'Stone',category:'material',color:0x9fa3a1},scrap:{label:'Scrap metal',category:'material',color:0x90a9ad}} as const;
+export const ITEMS={bread:{label:'Bread',category:'food',color:0xd9a15f},water:{label:'Water',category:'drink',color:0x57b7ec},bat:{label:'Baseball bat',category:'weapon',color:0xb8a079},pipe:{label:'Metal pipe',category:'weapon',color:0xa5b5bd},shotgun:{label:'Shotgun',category:'weapon',color:0x65748b},shell:{label:'Shotgun shell',category:'ammo',color:0xe2a34f},wood:{label:'Wood',category:'material',color:0x93653c},stone:{label:'Stone',category:'material',color:0x9fa3a1},scrap:{label:'Scrap metal',category:'material',color:0x90a9ad},burger:{label:'Burger',category:'food',color:0xc99459},pizza:{label:'Pizza',category:'food',color:0xdcb14d},fruit:{label:'Fruits',category:'food',color:0xe47b53},cola:{label:'Cola',category:'drink',color:0xb74642},beer:{label:'Beer',category:'drink',color:0xc6a25f},katana:{label:'Katana',category:'weapon',color:0xc8d4d7},knife:{label:'Knife',category:'weapon',color:0xb6c4c6},machete:{label:'Machete',category:'weapon',color:0x809ca0},ak47:{label:'AK-47',category:'weapon',color:0x7d6852},m4:{label:'M4',category:'weapon',color:0x677989},sniper:{label:'Sniper rifle',category:'weapon',color:0x66785a},rifleAmmo:{label:'Rifle ammo',category:'ammo',color:0xd5bf6f},sniperAmmo:{label:'Sniper ammo',category:'ammo',color:0xc5c1a7}} as const;
 export type ItemId=keyof typeof ITEMS;
 export type Stack={item:ItemId;quantity:number};
 export type LootView=Vec & {id:string;item:ItemId};
@@ -20,7 +20,8 @@ export function nearestLoot(from:Vec,loot:readonly LootView[],obstacles:readonly
   return best;
 }
 export const ROAD_LOOT_ANCHORS:readonly Vec[]=[{x:0,z:13},{x:0,z:-9},{x:18,z:0},{x:-21,z:0},{x:5,z:18},{x:-5,z:-14},{x:18,z:17},{x:-18,z:16}];
-const kinds=Object.keys(ITEMS) as ItemId[];
+const kinds:ItemId[]=['bread','water','bat','pipe','shotgun','shell','wood','stone','scrap'];
+export const SUPPLY_SITES=[{name:'Northwest depot',x:-29,z:-30,items:['burger','pizza','fruit','cola','beer','katana','rifleAmmo']},{name:'Northeast checkpoint',x:25,z:-6,items:['knife','machete','ak47','m4','rifleAmmo','rifleAmmo','cola']},{name:'Southeast lookout',x:29,z:20,items:['sniper','sniperAmmo','sniperAmmo','fruit','pizza','wood','scrap']}] as const;
 function choose<T>(items:readonly T[],random:()=>number):T{return items[Math.min(items.length-1,Math.max(0,Math.floor(random()*items.length)))];}
 export class LootState{
  save(){return {ground:this.snapshot(),bags:[...this.bags].map(([id,bag])=>({id,bag:bag.map(s=>({...s}))})),serial:this.serial,refillSpots:this.refillSpots.map(s=>({...s}))};}
@@ -48,12 +49,18 @@ export class LootState{
       for(const item of materials){const q=spots.shift();if(q)this.add(q,item);}
     }
   }
+  addExpansionSupplies(){
+    for(const site of SUPPLY_SITES){
+      const spots:Vec[]=[];for(const radius of [1,2,3,4])for(let i=0;i<16;i++){const q={x:site.x+Math.cos(i*Math.PI/8)*radius,z:site.z+Math.sin(i*Math.PI/8)*radius};if(!blocked(q)&&this.snapshot().every(l=>Math.hypot(l.x-q.x,l.z-q.z)>.65)&&spots.every(l=>Math.hypot(l.x-q.x,l.z-q.z)>.65))spots.push(q);}
+      for(const item of site.items){const q=spots.shift();if(q)this.add(q,item);}
+    }
+  }
   // Capture initial caches once. Replenish only vacant original locations;
   // blocked or occupied locations are skipped, and dropped items are preserved.
   prepareRefills(){this.refillSpots=this.snapshot();}
   replenish(obstacles:readonly Obstacle[],dawn=false){
     for(const l of this.refillSpots){
-      if(!dawn&&l.item!=='bread'&&l.item!=='water'&&l.item!=='shell')continue;
+      if(!dawn&&!['food','drink','ammo'].includes(ITEMS[l.item].category))continue;
       if(this.ground.size>=160)break;
       if(blocked(l,obstacles)||[...this.ground.values()].some(q=>Math.hypot(q.x-l.x,q.z-l.z)<.55))continue;
       this.add(l,l.item);
@@ -72,7 +79,7 @@ export class LootState{
     const stack=bag.find(s=>s.item===loot.item);if(stack)stack.quantity++;else bag.push({item:loot.item,quantity:1});return true;
   }
   consume(id:string,raw:unknown):boolean{
-    if(raw!=='bread'&&raw!=='water')return false;
+    if(!isItem(raw)||!['food','drink'].includes(ITEMS[raw].category))return false;
     return this.spend(id,raw);
   }
   spend(id:string,raw:ItemId):boolean{
