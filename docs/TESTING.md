@@ -39,3 +39,7 @@ Existing test command includes added survival cases in `tests/multiplayer.test.m
 ## Phase 06
 
 Run `npm ci && npm run verify && npm audit` (84 foundation/simulation tests and 2 WebSocket integration tests expected). Tests exercise the clock boundaries, night population, attack modifiers, dawn retreat and synchronized rooms. Use the accelerated cycle documented in [Phase 06](PHASE_06.md) for manual acceptance; normal cycle remains seven minutes day, three minutes night.
+
+## Phase 07
+
+Run `npm ci && npm run verify && npm audit` with both servers stopped. Expected 98 simulation/foundation tests and 3 real WebSocket integration tests. The new simulation cases cover resource supply, grid validation, station requirement, overlap/occupancy rejection, atomic costs, cap, movement/loot/combat collision, shelter entrance, repair, destruction, zombie damage, room isolation and dead/unknown clients. The new WebSocket case builds a table using real pickups, checks duplicate rejection, private cost deduction, synchronized structures, full-health repair rejection and room isolation. Follow [Phase 07](PHASE_07.md) for eight manual checks.

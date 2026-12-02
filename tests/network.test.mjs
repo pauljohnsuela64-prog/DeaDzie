@@ -69,3 +69,24 @@ test('real WebSocket rooms synchronize dusk, night reinforcements and dawn',{tim
   await waitFor(()=>wa?.clock.day===2&&wa?.clock.period==='day'&&wb?.clock.day===2&&wb?.clock.period==='day',10000);assert.equal(wa.zombies.length,6);assert.equal(wb.zombies.length,6);
  }finally{await Promise.allSettled(rooms.map(r=>r.leave()));child.kill();}
 });
+
+test('real WebSocket rooms synchronize construction and atomically debit only the builder',{timeout:35000},async()=>{
+ const {canReach}=await import('../packages/shared/src/loot.ts');const {validatePlacement}=await import('../packages/shared/src/construction.ts');
+ const port=await freePort();const child=spawn(process.execPath,['--experimental-strip-types','apps/server/src/index.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DEADZIE_DAY_SECONDS:'420',DEADZIE_NIGHT_SECONDS:'180'},stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',v=>output+=v);child.stderr.on('data',v=>output+=v);const rooms=[];
+ try{
+  await waitFor(()=>output.includes('DEADZIE_READY')||child.exitCode!==null,10000);assert.equal(child.exitCode,null,output);
+  const c=new Client(`http://127.0.0.1:${port}`);const a=await c.create('survival',{name:'Builder'});rooms.push(a);let wa,result;a.onMessage('world',v=>wa=v);a.onMessage('build-result',v=>result=v);
+  const b=await c.joinById(a.roomId,{name:'Friend'});rooms.push(b);let wb;b.onMessage('world',v=>wb=v);b.onMessage('build-result',()=>{});
+  await waitFor(()=>wa?.players.length===2&&wb?.players.length===2);const p=wa.players.find(p=>p.id===a.sessionId);
+  a.send('build',{kind:'table',x:999,z:999,rotation:0});await waitFor(()=>result==='Invalid placement');assert.deepEqual(wa.structures,[]);
+  const caches=wa.loot.filter(l=>['wood','scrap'].includes(l.item)&&canReach(p,l));assert.ok(caches.filter(l=>l.item==='wood').length>=3&&caches.some(l=>l.item==='scrap'));
+  for(const l of caches)a.send('pickup',l.id);
+  await waitFor(()=>wa.inventory.reduce((n,s)=>n+s.quantity,0)===caches.length);
+  let placement;for(let x=Math.ceil((p.x-4)*2)/2;x<=p.x+4&&!placement;x+=.5)for(let z=Math.ceil((p.z-4)*2)/2;z<=p.z+4&&!placement;z+=.5){const q={kind:'table',x,z,rotation:0};if(!validatePlacement(q,p,wa.inventory,wa.structures,[...wa.players,...wa.zombies],wa.loot))placement=q;}
+  assert.ok(placement);a.send('build',placement);a.send('build',placement);
+  await waitFor(()=>wa.structures.length===1&&wb.structures.length===1&&wa.inventory.reduce((n,s)=>n+s.quantity,0)===caches.length-4);
+  assert.deepEqual(wa.structures,wb.structures);assert.deepEqual(wb.inventory,[]);assert.equal(wa.structures[0].health,100);
+  a.send('repair',wa.structures[0].id);await waitFor(()=>result==='No damage to repair');assert.equal(wa.inventory.reduce((n,s)=>n+s.quantity,0),caches.length-4);
+  const other=await c.create('survival',{name:'Other'});rooms.push(other);let wo;other.onMessage('world',v=>wo=v);await waitFor(()=>wo?.structures);assert.deepEqual(wo.structures,[]);
+ }finally{await Promise.allSettled(rooms.map(r=>r.leave()));child.kill();}
+});

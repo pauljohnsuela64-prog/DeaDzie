@@ -1,5 +1,6 @@
-import {advance,blocked,WALK_SPEED,type Vec} from './world.ts';
+import {advance,blocked,WALK_SPEED,OBSTACLES,type Obstacle,type Vec} from './world.ts';
 import type {Stack} from './loot.ts';
+import {pieces,structureObstacles,distanceTo,lineClear,type ConstructionState} from './construction.ts';
 import type {Vitals} from './survival.ts';
 export type Weapon='fists'|'bat'|'pipe'|'shotgun';
 export const WEAPONS={fists:{label:'Fists',damage:12,range:1.7,cooldown:.55},bat:{label:'Baseball bat',damage:28,range:2.2,cooldown:.75},pipe:{label:'Metal pipe',damage:24,range:2,cooldown:.65},shotgun:{label:'Shotgun',damage:65,range:10,cooldown:1.2}} as const;
@@ -16,13 +17,13 @@ export const GRACE_SECONDS=12;
 export const ZOMBIE_SPAWNS:readonly (Vec & {kind:ZombieKind})[]=[{x:-23,z:-23,kind:'walker'},{x:23,z:-17,kind:'runner'},{x:28,z:27,kind:'walker'},{x:-25,z:29,kind:'runner'},{x:0,z:29,kind:'walker'},{x:10,z:-29,kind:'walker'}];
 export const isWeapon=(raw:unknown):raw is Weapon=>typeof raw==='string'&&Object.prototype.hasOwnProperty.call(WEAPONS,raw);
 export function hasWeapon(weapon:Weapon,bag:readonly Stack[]):boolean{return weapon==='fists'||bag.some(s=>s.item===weapon&&s.quantity>0);}
-export function visible(from:Vec,to:Vec):boolean{
+export function visible(from:Vec,to:Vec,obstacles:readonly Obstacle[]=OBSTACLES):boolean{
  const d=Math.hypot(to.x-from.x,to.z-from.z);if(!Number.isFinite(d)||d>100)return false;
- const n=Math.max(1,Math.ceil(d/.12));for(let i=0;i<=n;i++){const f=i/n;if(blocked({x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f}))return false;}return true;
+ const n=Math.max(1,Math.ceil(d/.12));for(let i=0;i<=n;i++){const f=i/n;if(blocked({x:from.x+(to.x-from.x)*f,z:from.z+(to.z-from.z)*f},obstacles))return false;}return true;
 }
-export function nearestTarget(from:Vec,targets:readonly ZombieView[],weapon:Weapon):ZombieView|undefined{
+export function nearestTarget(from:Vec,targets:readonly ZombieView[],weapon:Weapon,obstacles:readonly Obstacle[]=OBSTACLES):ZombieView|undefined{
  let best:ZombieView|undefined,dist:number=WEAPONS[weapon].range;
- for(const z of targets){const d=Math.hypot(z.x-from.x,z.z-from.z);if(z.health>0&&d<=dist&&visible(from,z)){best=z;dist=d;}}return best;
+ for(const z of targets){const d=Math.hypot(z.x-from.x,z.z-from.z);if(z.health>0&&d<=dist&&visible(from,z,obstacles)){best=z;dist=d;}}return best;
 }
 export class CombatState{
  private enemies=new Map<string,Enemy>();
@@ -33,37 +34,52 @@ export class CombatState{
  private grace:number;
  get safeSeconds(){return Math.max(0,this.grace-this.elapsed);}
  snapshot():ZombieView[]{return [...this.enemies.values()].map(({cooldown:_,nightWave:__,...z})=>({...z}));}
- setNight(night:boolean,players:readonly Combatant[]){
+ setNight(night:boolean,players:readonly Combatant[],obstacles:readonly Obstacle[]=OBSTACLES){
   if(night===this.night)return;
   this.night=night;
   if(!night){for(const [id,z] of this.enemies)if(z.nightWave)this.enemies.delete(id);return;}
   this.wave++;
-  const safe=NIGHT_SPAWNS.filter(p=>!blocked(p)&&players.every(q=>Math.hypot(p.x-q.x,p.z-q.z)>5)&&[...this.enemies.values()].every(q=>Math.hypot(p.x-q.x,p.z-q.z)>2));
+  const safe=NIGHT_SPAWNS.filter(p=>!blocked(p,obstacles)&&players.every(q=>Math.hypot(p.x-q.x,p.z-q.z)>5)&&[...this.enemies.values()].every(q=>Math.hypot(p.x-q.x,p.z-q.z)>2));
   for(const [i,p] of safe.slice(0,NIGHT_WAVE_SIZE).entries()){
    const kind:ZombieKind=i<4?'runner':'walker',id=`night-${this.wave}-${i+1}`;
    this.enemies.set(id,{...p,id,kind,health:ZOMBIES[kind].health,facing:0,moving:false,cooldown:0,nightWave:true});
   }
  }
  equip(p:Combatant,raw:unknown,bag:readonly Stack[]):boolean{if(p.vitals.health<=0||!isWeapon(raw)||!hasWeapon(raw,bag))return false;p.equipped=raw;return true;}
- attack(p:Combatant,bag:readonly Stack[],spendShell:()=>boolean):boolean{
+ attack(p:Combatant,bag:readonly Stack[],spendShell:()=>boolean,obstacles:readonly Obstacle[]=OBSTACLES):boolean{
   if(p.vitals.health<=0||p.attackCooldown>0||!hasWeapon(p.equipped,bag))return false;
   if(p.equipped==='shotgun'&&!spendShell())return false;
   const weapon=WEAPONS[p.equipped];p.attackCooldown=weapon.cooldown;
-  const target=nearestTarget(p,this.snapshot(),p.equipped);if(!target)return true;
+  const target=nearestTarget(p,this.snapshot(),p.equipped,obstacles);if(!target)return true;
   const z=this.enemies.get(target.id)!;z.health=Math.max(0,z.health-weapon.damage);if(!z.health){this.enemies.delete(z.id);p.kills++;}return true;
  }
- tick(players:readonly Combatant[],seconds:number){
+ tick(players:readonly Combatant[],seconds:number,construction?:ConstructionState){
   const dt=Number.isFinite(seconds)?Math.max(0,Math.min(.1,seconds)):0;if(!dt)return;
   this.elapsed+=dt;for(const p of players)p.attackCooldown=Math.max(0,p.attackCooldown-dt);
   for(const z of this.enemies.values()){
    z.moving=false;z.cooldown=Math.max(0,z.cooldown-dt);if(this.safeSeconds>0)continue;
    const spec=ZOMBIES[z.kind];let target:Combatant|undefined,dist:number=spec.detect*(this.night?NIGHT_MULTIPLIERS.detect:1);
-   for(const p of players){const d=Math.hypot(p.x-z.x,p.z-z.z);if(p.vitals.health>0&&d<=dist&&visible(z,p)){target=p;dist=d;}}
-   if(!target)continue;
+   const structures=construction?.snapshot()??[],obstacles=structureObstacles(structures);
+   for(const p of players){const d=Math.hypot(p.x-z.x,p.z-z.z);if(p.vitals.health>0&&d<=dist&&visible(z,p,obstacles)){target=p;dist=d;}}
+   if(!target){
+    // A structure may hide a survivor. Attack the first reachable blocking piece, not through static walls.
+    const detect=spec.detect*(this.night?NIGHT_MULTIPLIERS.detect:1);
+    const hidden=players.filter(p=>p.vitals.health>0&&Math.hypot(p.x-z.x,p.z-z.z)<=detect&&visible(z,p)).sort((a,b)=>Math.hypot(a.x-z.x,a.z-z.z)-Math.hypot(b.x-z.x,b.z-z.z))[0];
+    if(!hidden||!construction)continue;
+    const candidates=structures.flatMap(s=>pieces(s).filter(o=>!lineClear(z,hidden,[o])).map(o=>({s,o,d:distanceTo(z,o)}))).sort((a,b)=>a.d-b.d);
+    const hit=candidates[0];if(!hit)continue;const {s,o,d}=hit;
+    const tx=Math.max(o.x-o.w/2,Math.min(o.x+o.w/2,z.x)),tz=Math.max(o.z-o.d/2,Math.min(o.z+o.d/2,z.z));
+    // Check the approach to the near face against all other pieces, excluding only this piece.
+    const other=[...OBSTACLES,...structures.flatMap(q=>q.id===s.id?pieces(q).filter(k=>k.x!==o.x||k.z!==o.z||k.w!==o.w||k.d!==o.d):pieces(q))];
+    if(!lineClear(z,{x:tx,z:tz},other))continue;
+    z.facing=Math.atan2(z.x-tx,z.z-tz);
+    if(d<=ATTACK_RANGE){if(z.cooldown<=0){construction.damage(s.id,spec.damage*(this.night?NIGHT_MULTIPLIERS.damage:1));z.cooldown=spec.cooldown;}continue;}
+    const scale=spec.speed*(this.night?NIGHT_MULTIPLIERS.speed:1)/WALK_SPEED;const next=advance(z,{x:(tx-z.x)/d*scale,z:(tz-z.z)/d*scale},false,dt,obstacles);z.moving=Math.hypot(next.x-z.x,next.z-z.z)>.0001;z.x=next.x;z.z=next.z;continue;
+   }
    if(dist>0)z.facing=Math.atan2(z.x-target.x,z.z-target.z);
    if(dist<=ATTACK_RANGE){if(z.cooldown<=0){target.vitals.health=Math.max(0,target.vitals.health-spec.damage*(this.night?NIGHT_MULTIPLIERS.damage:1));z.cooldown=spec.cooldown;}continue;}
    const scale=spec.speed*(this.night?NIGHT_MULTIPLIERS.speed:1)/WALK_SPEED;const dir={x:(target.x-z.x)/dist*scale,z:(target.z-z.z)/dist*scale};
-   const next=advance(z,dir,false,dt);z.moving=Math.hypot(next.x-z.x,next.z-z.z)>.0001;z.x=next.x;z.z=next.z;
+   const next=advance(z,dir,false,dt,obstacles);z.moving=Math.hypot(next.x-z.x,next.z-z.z)>.0001;z.x=next.x;z.z=next.z;
   }
  }
 }

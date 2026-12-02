@@ -1,42 +1,44 @@
 
-## Phase 06 — Day and night cycle
+## Phase 07 — Crafting and construction
 
 Status: Locally accepted; publication pending.
 
 ### Completed
-- Server-authoritative world clock.
-- Seven-minute daytime period.
-- Three-minute nighttime period.
-- Synchronized multiplayer day counter.
-- Gradual sunrise and sunset transitions.
-- Dynamic environmental lighting and fog.
-- Reduced nighttime visibility.
-- Nighttime zombie reinforcements.
-- Increased nighttime zombie aggression.
-- Safe reinforcement spawn locations.
-- Bounded nighttime zombie population.
-- Night reinforcement retreat at dawn.
-- World clock HUD and countdown.
-- Configurable cycle durations for testing.
-- Independent world clocks across multiplayer rooms.
-- Shared offline and multiplayer cycle rules.
-- Existing combat, survival and inventory systems retained.
+- Resource-based construction recipes.
+- Crafting table construction.
+- Wooden walls and reinforced barricades.
+- Enterable shelter modules.
+- Green/red building placement previews.
+- 90-degree structure rotation.
+- 0.5-meter placement grid.
+- Server-authoritative placement validation.
+- Atomic construction material deductions.
+- Dynamic structure collisions.
+- Individual structure health.
+- Zombie attacks against blocking structures.
+- Structure destruction and collision removal.
+- Resource-based structure repairs.
+- Expanded construction material availability.
+- Multiplayer construction synchronization.
+- Independent structures across multiplayer rooms.
+- Offline practice construction support.
+- Existing survival, combat and day/night systems retained.
 
-### Initial balancing
-- Daytime: 420 seconds.
-- Nighttime: 180 seconds.
-- Full cycle: 600 seconds.
-- Night reinforcements: up to four Runners and two Walkers.
-- Nighttime detection range: increased by 40%.
-- Nighttime movement speed: increased by 15%.
-- Nighttime attack damage: increased by 25%.
+### Construction balancing
+- Crafting table: 3 wood + 1 scrap metal, 100 HP.
+- Wooden wall: 2 wood, 120 HP.
+- Barricade: 2 wood + 1 scrap metal, 160 HP.
+- Shelter module: 4 wood + 2 stone, 220 HP.
+- Repair: 1 wood restores up to 35 HP.
+- Maximum structures: 32 per world.
+- Initial loot caches: 74.
 
 ### Verification
 - Clean dependency installation: Passed.
 - TypeScript checking: Passed.
-- Foundation and simulation tests: 84/84 passed.
-- Real WebSocket integration tests: 2/2 passed.
-- Total automated tests: 86/86 passed.
+- Foundation and simulation tests: 98/98 passed.
+- Real WebSocket integration tests: 3/3 passed.
+- Total automated tests: 101/101 passed.
 - Production build: Passed.
 - Security audit: 0 vulnerabilities reported.
 - Manual acceptance: 8/8 passed.
@@ -44,20 +46,21 @@ Status: Locally accepted; publication pending.
 ### Technical decisions
 - No new dependencies introduced.
 - Existing Colyseus 0.17 configuration retained.
-- Server controls multiplayer world time.
-- Night reinforcements spawn once per night.
-- Surviving night reinforcements retreat at dawn.
-- Defeated daytime zombies remain defeated.
-- Accelerated cycle configuration for testing.
+- Shared construction rules for offline and multiplayer.
+- Server controls construction, repairs and resource deductions.
+- Advanced construction requires a nearby crafting table.
+- Nighttime damage multipliers apply to structure attacks.
+- Procedural low-poly structure geometry.
 
 ### Known limitations
-- No shelter construction yet.
-- No higher-tier zombies yet.
-- No persistent world saves.
-- No resource replenishment.
-- No official 100-day victory condition.
-- Offline clock pauses when rendering is suspended.
-- Cycle durations and difficulty remain provisional.
+- Construction is limited to outdoor locations.
+- Shelter roofs are visual only.
+- No demolition or material refunds.
+- No structure ownership permissions.
+- No persistent structures or resource replenishment.
+- No mines or sentry guns yet.
+- Basic zombie navigation.
+- Construction balancing remains provisional.
 
 ### Pending
 - Pull request review.
@@ -66,16 +69,16 @@ Status: Locally accepted; publication pending.
 
 ## Next phase
 
-Phase 07 — Crafting and construction.
+Phase 08 — Survivor recruitment.
 
 Planned features:
-- Crafting table.
-- Resource-based crafting recipes.
-- Building placement preview.
-- Wooden walls and barricades.
-- Basic player-built shelters.
-- Structure health and damage.
-- Zombie attacks against structures.
-- Structure repairs.
-- Server-authoritative construction.
-- Multiplayer construction synchronization.
+- Discoverable NPC survivors.
+- Survivor rescue and recruitment.
+- Follow, stay and defend commands.
+- Weapon transfer to recruited survivors.
+- NPC movement and environmental collisions.
+- NPC combat against zombies.
+- NPC health, damage and death.
+- Survivor management interface.
+- Server-authoritative survivor management.
+- Multiplayer NPC synchronization.
