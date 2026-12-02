@@ -23,9 +23,13 @@ export const ROAD_LOOT_ANCHORS:readonly Vec[]=[{x:0,z:13},{x:0,z:-9},{x:18,z:0},
 const kinds=Object.keys(ITEMS) as ItemId[];
 function choose<T>(items:readonly T[],random:()=>number):T{return items[Math.min(items.length-1,Math.max(0,Math.floor(random()*items.length)))];}
 export class LootState{
+ save(){return {ground:this.snapshot(),bags:[...this.bags].map(([id,bag])=>({id,bag:bag.map(s=>({...s}))})),serial:this.serial,refillSpots:this.refillSpots.map(s=>({...s}))};}
+ restore(data:ReturnType<LootState['save']>){this.ground=new Map(data.ground.map(l=>[l.id,{...l}]));this.bags=new Map(data.bags.map(b=>[b.id,b.bag.map(s=>({...s}))]));this.serial=data.serial;this.refillSpots=data.refillSpots.map(l=>({...l}));}
+
   private ground=new Map<string,LootView>();
   private bags=new Map<string,Stack[]>();
   private serial=0;
+  private refillSpots:LootView[]=[];
   constructor(random:()=>number=Math.random){
     // Each building has two distinct randomized interior spots; outdoor caches are near spawn routes.
     for(const [buildingIndex,b] of BUILDINGS.entries()){
@@ -42,6 +46,17 @@ export class LootState{
       const spots:Vec[]=[];
       for(const radius of [1.45,2.8,4.2])for(let i=0;i<16;i++){const q={x:p.x+Math.cos(i*Math.PI/8)*radius,z:p.z+Math.sin(i*Math.PI/8)*radius};if(!blocked(q)&&!BUILDINGS.some(b=>Math.abs(q.x-b.x)<b.w/2+.5&&Math.abs(q.z-b.z)<b.d/2+.5)&&this.snapshot().every(l=>Math.hypot(l.x-q.x,l.z-q.z)>.65)&&spots.every(s=>Math.hypot(s.x-q.x,s.z-q.z)>.65))spots.push(q);}
       for(const item of materials){const q=spots.shift();if(q)this.add(q,item);}
+    }
+  }
+  // Capture initial caches once. Replenish only vacant original locations;
+  // blocked or occupied locations are skipped, and dropped items are preserved.
+  prepareRefills(){this.refillSpots=this.snapshot();}
+  replenish(obstacles:readonly Obstacle[],dawn=false){
+    for(const l of this.refillSpots){
+      if(!dawn&&l.item!=='bread'&&l.item!=='water'&&l.item!=='shell')continue;
+      if(this.ground.size>=160)break;
+      if(blocked(l,obstacles)||[...this.ground.values()].some(q=>Math.hypot(q.x-l.x,q.z-l.z)<.55))continue;
+      this.add(l,l.item);
     }
   }
   join(id:string){if(!this.bags.has(id))this.bags.set(id,[]);}
@@ -72,7 +87,7 @@ export class LootState{
     for(const [item,n] of entries)for(let i=0;i<n;i++)this.spend(id,item);return true;
   }
   drop(id:string,pos:Vec,raw:unknown,obstacles:readonly Obstacle[]=OBSTACLES):boolean{
-    const bag=this.bags.get(id);if(!bag||!isItem(raw)||!Number.isFinite(pos.x)||!Number.isFinite(pos.z)||blocked(pos,obstacles))return false;
+    const bag=this.bags.get(id);if(!bag||this.ground.size>=160||!isItem(raw)||!Number.isFinite(pos.x)||!Number.isFinite(pos.z)||blocked(pos,obstacles))return false;
     const index=bag.findIndex(s=>s.item===raw);if(index<0)return false;
     if(--bag[index].quantity===0)bag.splice(index,1);this.add(pos,raw);return true;
   }

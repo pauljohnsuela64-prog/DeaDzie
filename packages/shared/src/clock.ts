@@ -6,6 +6,9 @@ export function cycleConfig(day:unknown,night:unknown):CycleConfig{
  return {daySeconds:seconds(day,DEFAULT_CYCLE.daySeconds),nightSeconds:seconds(night,DEFAULT_CYCLE.nightSeconds)};
 }
 export class WorldClock{
+ save(){return {elapsedMs:this.elapsedMs,config:{...this.config}};}
+ restore(data:ReturnType<WorldClock['save']>){this.elapsedMs=data.elapsedMs;this.config={...data.config};}
+
  private elapsedMs=0;
  private config:CycleConfig;
  constructor(config:CycleConfig=DEFAULT_CYCLE){this.config=cycleConfig(config.daySeconds,config.nightSeconds);}

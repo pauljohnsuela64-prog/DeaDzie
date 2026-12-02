@@ -11,6 +11,9 @@ export type RecruitActor=Pick<Combatant,'id'|'x'|'z'|'vitals'>;
 type Recruit=Combatant & {name:string;owner:string|null;order:Order;shells:number;facing:number;moving:boolean};
 export function recruitReach(actor:Vec,npc:Vec,obstacles:readonly Obstacle[]=OBSTACLES){return Math.hypot(actor.x-npc.x,actor.z-npc.z)<=RECRUIT_RANGE&&lineClear(actor,npc,obstacles);}
 export class RecruitState {
+ save(){return [...this.npcs.values()].map(n=>({...n,vitals:{...n.vitals}}));}
+ restore(data:ReturnType<RecruitState['save']>){this.npcs=new Map(data.map(n=>[n.id,{...n,vitals:{...n.vitals}}]));}
+
  private npcs=new Map<string,Recruit>();
  constructor(spawns:readonly (Vec & {name:string})[]=RECRUIT_SPAWNS){for(const [i,p] of spawns.entries()){if(blocked(p))continue;const id=`npc-${i+1}`;this.npcs.set(id,{...p,id,owner:null,order:'stay',vitals:freshVitals(),equipped:'fists',shells:0,kills:0,attackCooldown:0,facing:0,moving:false});}}
  snapshot():RecruitView[]{return [...this.npcs.values()].map(n=>({id:n.id,name:n.name,x:n.x,z:n.z,owner:n.owner,order:n.order,health:n.vitals.health,equipped:n.equipped,shells:n.shells,kills:n.kills,facing:n.facing,moving:n.moving}));}
@@ -38,12 +41,12 @@ export class RecruitState {
  }
  release(owner:string){for(const n of this.npcs.values())if(n.owner===owner){n.owner=null;n.order='stay';n.moving=false;}}
  // Only living recruited NPCs are hostile targets. Unrescued NPCs wait safely until recruited.
- combatants():Combatant[]{return [...this.npcs.values()].filter(n=>n.owner!==null&&n.vitals.health>0);}
- tick(actors:readonly RecruitActor[],combat:CombatState,seconds:number,obstacles:readonly Obstacle[]=OBSTACLES){
+ combatants(suspended:ReadonlySet<string>=new Set()):Combatant[]{return [...this.npcs.values()].filter(n=>n.owner!==null&&!suspended.has(n.owner)&&n.vitals.health>0);}
+ tick(actors:readonly RecruitActor[],combat:CombatState,seconds:number,obstacles:readonly Obstacle[]=OBSTACLES,suspended:ReadonlySet<string>=new Set()){
   const dt=Number.isFinite(seconds)?Math.max(0,Math.min(.1,seconds)):0;if(!dt)return;
   for(const n of this.npcs.values()){
    n.moving=false;if(n.vitals.health<=0){n.owner=null;n.order='stay';continue;}
-   if(n.owner===null)continue;const owner=actors.find(p=>p.id===n.owner&&p.vitals.health>0);
+   if(n.owner===null||suspended.has(n.owner))continue;const owner=actors.find(p=>p.id===n.owner&&p.vitals.health>0);
    if(!owner){n.owner=null;n.order='stay';continue;}
    if(n.order==='follow') {const d=Math.hypot(owner.x-n.x,owner.z-n.z);if(d>1.8){const scale=Math.min(RECRUIT_SPEED/WALK_SPEED,(d-1.8)/(dt*WALK_SPEED));const next=advance(n,{x:(owner.x-n.x)/d*scale,z:(owner.z-n.z)/d*scale},false,dt,obstacles);n.moving=Math.hypot(next.x-n.x,next.z-n.z)>.0001;if(n.moving)n.facing=Math.atan2(n.x-next.x,n.z-next.z);n.x=next.x;n.z=next.z;}}
    if(n.order==='stay'||combat.safeSeconds>0)continue;

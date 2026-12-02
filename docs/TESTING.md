@@ -47,3 +47,11 @@ Run `npm ci && npm run verify && npm audit` with both servers stopped. Expected 
 ## Phase 08
 
 Run `npm ci && npm run verify && npm audit`. Expected 112 foundation/simulation tests and four real WebSocket integration tests. New tests cover spawn safety, ownership, proximity, command validation, follow/stay/defend, obstacle collision, transfers, ammunition, damage, death, release and room isolation. The new network test uses actual clients and authoritative movement to recruit, reject non-owner commands, synchronize orders and release ownership on leave. Follow [Phase 08 manual acceptance](PHASE_08.md).
+
+## Phase 09
+
+Run `npm ci && npm run verify && npm audit`. Expected 129 foundation/simulation tests and five real WebSocket integration tests. The 17 new cases cover length validation, empty-room clock, final-night victory and defeat precedence, winners and snapshot isolation, terminal action rejection, reset/roster invariants, spectator state, all-player defeat, ownership-related stats, bounded difficulty, cache refill and offline adapter parity, including an accelerated 100-day simulation with a nonaggressive test fixture. The fifth WebSocket test synchronizes victory, rejects invalid and premature restart requests, and resets both connected clients without changing another room. Two earlier death tests now stop at defeat rather than inadvertently simulating into the next run. Follow [Phase 09 manual acceptance](PHASE_09.md).
+
+## Phase 10 — Persistence
+
+See [Phase 10](PHASE_10.md) for storage paths, resume credentials, validation, testing and limitations. Existing dependencies and lockfile are unchanged.

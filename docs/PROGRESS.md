@@ -1,44 +1,38 @@
 
-## Phase 08 — Survivor recruitment
+## Phase 10 — World persistence
 
 Status: Locally accepted; publication pending.
 
 ### Completed
-- Four named NPC survivors: Mara, Theo, Rin and Jules.
-- Discoverable survivors throughout Greyhaven.
-- Proximity and visibility-based recruitment.
-- Maximum two living recruits per player.
-- Follow, Stay and Defend commands.
-- NPC movement and environmental collisions.
-- Baseball bat, metal pipe and shotgun transfers.
-- Shotgun ammunition transfers.
-- Atomic inventory deductions.
-- Automatic player unequipping when required.
-- NPC combat against zombies.
-- NPC health, damage and death.
-- Visible NPC equipment and ownership indicators.
-- Survivor management interface.
-- Server-authoritative ownership validation.
-- Ownership release on player death or disconnect.
-- Multiplayer NPC synchronization.
-- Independent NPC state across multiplayer rooms.
-- Offline practice recruitment support.
+- Versioned world save format.
+- Offline persistence using browser localStorage.
+- Multiplayer persistence using local JSON files.
+- Automatic saving every five simulation seconds.
+- Manual world saving.
+- Offline campaign continuation.
+- Multiplayer campaign restoration.
+- Secure random player resume credentials.
+- Persistent player identity.
+- Disconnected survivor suspension.
+- Player position and survival statistics persistence.
+- Inventory, weapons and ammunition persistence.
+- Structure placement and health persistence.
+- NPC ownership, commands and equipment persistence.
+- Zombie population and health persistence.
+- World clock and campaign progress persistence.
+- Loot and replenishment state persistence.
+- Persistent campaign achievements.
+- Save validation and corruption rejection.
+- Atomic server checkpoint replacement.
+- Independent multiplayer world saves.
 - Existing gameplay systems retained.
-
-### Initial balancing
-- NPC population: four per world.
-- Recruitment range: 2.5 meters.
-- Maximum recruits: two per player.
-- NPC maximum health: 100 HP.
-- NPC ammunition capacity: eight shotgun shells.
-- Existing player weapon damage values retained.
 
 ### Verification
 - Clean dependency installation: Passed.
 - TypeScript checking: Passed.
-- Foundation and simulation tests: 112/112 passed.
-- Real WebSocket integration tests: 4/4 passed.
-- Total automated tests: 116/116 passed.
+- Foundation and simulation tests: 144/144 passed.
+- Real WebSocket integration tests: 6/6 passed.
+- Total automated tests: 150/150 passed.
 - Production build: Passed.
 - Security audit: 0 vulnerabilities reported.
 - Manual acceptance: 8/8 passed.
@@ -46,20 +40,25 @@ Status: Locally accepted; publication pending.
 ### Technical decisions
 - No new dependencies introduced.
 - Existing Colyseus 0.17 configuration retained.
-- Shared NPC rules for offline and multiplayer.
-- Server controls recruitment, commands and equipment.
-- Only the recruiting player can manage their NPCs.
-- Living NPCs prevent overlapping construction.
-- Released NPCs retain their transferred equipment.
+- Zero-cost local persistence.
+- Browser storage for offline checkpoints.
+- Local JSON files for multiplayer checkpoints.
+- Server saves stored outside the repository.
+- Private resume credentials validate player identity.
+- Disconnected survivors are suspended.
+- Empty multiplayer worlds stop progressing.
+- Saved worlds retain their original campaign configuration.
 
 ### Known limitations
-- Basic NPC navigation.
-- No NPC hunger or thirst.
-- No NPC healing.
-- No equipment retrieval or replacement.
-- Unrecruited survivors are ignored by zombies.
-- No persistent NPC state.
-- Survivor balancing remains provisional.
+- Single-server persistence architecture.
+- No cloud database integration.
+- No cross-device synchronization.
+- No account recovery.
+- No automatic backup rotation.
+- Four reserved survivor slots per multiplayer world.
+- Achievements persist within individual saved worlds.
+- Clearing browser storage removes local saves and resume credentials.
+- Phase 09 merge and CI were user-confirmed; independent GitHub verification was unavailable.
 
 ### Pending
 - Pull request review.
@@ -68,18 +67,18 @@ Status: Locally accepted; publication pending.
 
 ## Next phase
 
-Phase 09 — Survival campaign.
+Phase 11 — Playable prototype and optimization.
 
 Planned features:
-- Three-day prototype survival campaign.
-- Configurable 100-day campaign.
-- Progressive zombie difficulty.
-- Campaign progress tracking.
-- Victory after surviving the required days.
-- Defeat when all players die.
-- Automatic world reset after defeat.
-- Campaign restart controls.
-- Victory rewards.
-- Campaign performance statistics.
-- Server-authoritative campaign state.
-- Multiplayer campaign synchronization.
+- Rendering performance optimization.
+- Adjustable graphics quality.
+- Dynamic quality adaptation.
+- Production bundle optimization.
+- Improved loading experience.
+- Responsive HUD improvements.
+- Inventory interface improvements.
+- Gameplay balancing.
+- Improved accessibility.
+- Complete gameplay regression testing.
+- Persistence and multiplayer stability testing.
+- Prototype release milestone.
