@@ -1,3 +1,4 @@
+import {QualityController,PROFILES,pixelRatio,type Quality,type GraphicsStatus} from './quality';
 import {recruitReach,type RecruitView,type Order} from '../../../packages/shared/src/recruits.ts';
 import {WorldClock,daylight,type ClockView} from '../../../packages/shared/src/clock.ts';
 import * as T from 'three';
@@ -9,28 +10,33 @@ import {WEAPONS,ZOMBIES,nearestTarget,type Weapon,type ZombieView} from '../../.
 import type {Session} from './network';
 import {createLocalSession} from './local';
 import {CampaignState,type CampaignView} from '../../../packages/shared/src/campaign.ts';
-export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean;inventory:Stack[];vitals:Vitals;nearby?:LootView;equipped:Weapon;kills:number;attackCooldown:number;zombieCount:number;safeSeconds:number;clock:ClockView;target?:ZombieView;structures:StructureView[];buildKind:StructureKind|null;buildError:string|null;buildMessage:string;repairable?:StructureView;recruits:RecruitView[];recruitMessage:string;reachableRecruits:string[];campaign:CampaignView};
-export type GameHandle={reset:()=>void;restart:()=>void;save:()=>void;saveResult:()=>string;achievements:()=>string[];drop:(item:ItemId)=>void;consume:(item:ItemId)=>void;equip:(item:Weapon)=>void;attack:()=>void;selectBuild:(kind:StructureKind|null)=>void;rotateBuild:()=>void;build:()=>void;repair:()=>void;recruit:(id:string)=>void;command:(id:string,order:Order)=>void;transfer:(id:string,item:ItemId)=>void;dispose:()=>void};
+export type Snapshot={x:number;z:number;sprinting:boolean;moving:boolean;inventory:Stack[];vitals:Vitals;nearby?:LootView;equipped:Weapon;kills:number;attackCooldown:number;zombieCount:number;safeSeconds:number;clock:ClockView;target?:ZombieView;structures:StructureView[];buildKind:StructureKind|null;buildError:string|null;buildMessage:string;repairable?:StructureView;recruits:RecruitView[];recruitMessage:string;reachableRecruits:string[];campaign:CampaignView;graphics?:GraphicsStatus};
+export type GameHandle={setQuality:(value:Quality)=>void;focus:()=>void;reset:()=>void;restart:()=>void;save:()=>void;saveResult:()=>string;achievements:()=>string[];drop:(item:ItemId)=>void;consume:(item:ItemId)=>void;equip:(item:Weapon)=>void;attack:()=>void;selectBuild:(kind:StructureKind|null)=>void;rotateBuild:()=>void;build:()=>void;repair:()=>void;recruit:(id:string)=>void;command:(id:string,order:Order)=>void;transfer:(id:string,item:ItemId)=>void;dispose:()=>void};
 const material=(color:number)=>new T.MeshStandardMaterial({color,roughness:1});
-export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError:(s:string)=>void,onlineSession?:Session,resumeOffline=false):GameHandle{
-  const local=onlineSession?undefined:createLocalSession(import.meta.env.VITE_DAY_SECONDS,import.meta.env.VITE_NIGHT_SECONDS,import.meta.env.VITE_CAMPAIGN_DAYS,resumeOffline);
+export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError:(s:string)=>void,onlineSession?:Session,resumeOffline=false,preset:Quality='auto'):GameHandle{
+  const quality=new QualityController(preset);
+  const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const renderer=new T.WebGLRenderer({antialias:true});
+  function openLocal(){try{return createLocalSession(import.meta.env.VITE_DAY_SECONDS,import.meta.env.VITE_NIGHT_SECONDS,import.meta.env.VITE_CAMPAIGN_DAYS,resumeOffline);}catch(e){renderer.dispose();throw e;}}
+  const local=onlineSession?undefined:openLocal();
   const session=onlineSession??local!;
   let worldCache=session.getWorld();
   const current=()=>worldCache;
   const sync=()=>{worldCache=session.getWorld();};
   const active=()=>current()?.campaign.status==='active';
-  const renderer=new T.WebGLRenderer({antialias:true});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  renderer.setPixelRatio(pixelRatio(quality.level,window.devicePixelRatio));
+  renderer.shadowMap.enabled=PROFILES[quality.level].shadows;renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.setClearColor(0xa5b6aa);renderer.outputColorSpace=T.SRGBColorSpace;
   const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label','Game scene: focus to use keyboard controls');host.append(canvas);
   const scene=new T.Scene();scene.background=new T.Color(0xa5b6aa);scene.fog=new T.Fog(0xa5b6aa,33,92);
-  const camera=new T.PerspectiveCamera(57,1,.1,110);
+  const camera=new T.PerspectiveCamera(57,1,.1,PROFILES[quality.level].fogDay+18);
   const ambient=new T.HemisphereLight(0xe8f0db,0x424c37,2.1);scene.add(ambient);
   const daySky=new T.Color(0xa5b6aa),nightSky=new T.Color(0x17243c),sky=new T.Color();
   const sun=new T.DirectionalLight(0xffe2b4,2.7);sun.position.set(-18,30,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:90});sun.shadow.normalBias=.035;scene.add(sun);
   const mats={grass:material(0x71805a),road:material(0x777b70),dirt:material(0x91866b),concrete:material(0x999688),wall:material(0x727c65),roof:material(0x464c43),door:material(0x554b39),glass:material(0x344b4c),wood:material(0x69513b),leaves:material(0x435d3c),leaves2:material(0x546b42),crate:material(0x91744d),coat:material(0x6b7257),pants:material(0x353a35),skin:material(0xd2ab88),boots:material(0x292c28),accent:material(0xc5b17b),walker:material(0x697d40),runner:material(0xa04e3e),infected:material(0x9abf78)};
-  function box(parent:T.Object3D,w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material,shadow=true){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
+  const boxes=new Map<string,T.BoxGeometry>();
+  function geometry(w:number,h:number,d:number){const key=`${w}/${h}/${d}`;let g=boxes.get(key);if(!g){g=new T.BoxGeometry(w,h,d);boxes.set(key,g);}return g;}
+  function box(parent:T.Object3D,w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material,shadow=true){const mesh=new T.Mesh(geometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
   box(scene,68,.2,68,0,-.11,0,mats.grass,false);
   box(scene,6,.025,68,0,.01,0,mats.road,false);box(scene,68,.025,5,0,.012,0,mats.road,false);
   for(const x of [-7,7])for(const z of [-9,8])box(scene,6,.02,9,x,.017,z,mats.dirt,false);
@@ -61,7 +67,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
       model=new T.Group();model.position.set(item.x,.18,item.z);
       const mesh=new T.Mesh(lootGeometry,lootMaterials[item.item]);mesh.castShadow=true;model.add(mesh);
       const marker=new T.Mesh(markerGeometry,markerMaterial);marker.position.y=.56;model.add(marker);scene.add(model);lootModels.set(item.id,model);
-    }model.rotation.y=now*.0015;model.children[1].position.y=.58+Math.sin(now*.003)*.08;}
+    }const animate=PROFILES[quality.level].animatedLoot&&!reducedMotion.matches;model.rotation.y=animate?now*.0015:0;model.children[1].position.y=animate ? .58+Math.sin(now*.003)*.08:.58;}
     for(const [id,model] of lootModels)if(!seen.has(id)){scene.remove(model);lootModels.delete(id);}
   }
   const recruitsNow=()=>current()?.recruits??[];
@@ -115,7 +121,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   const zombieNow=()=>current()?.zombies??[];
   const zombieModels=new Map<string,{model:T.Group;bar:T.Mesh;legs:T.Group[];gait:number}>();
   const healthMat=new T.MeshBasicMaterial({color:0xd85545});
-  function removeZombie(id:string){const e=zombieModels.get(id);if(!e)return;scene.remove(e.model);e.model.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});zombieModels.delete(id);}
+  function removeZombie(id:string){const e=zombieModels.get(id);if(!e)return;scene.remove(e.model);zombieModels.delete(id);}
   function syncZombies(zombies:ZombieView[],dt:number){
     const seen=new Set<string>();for(const z of zombies){seen.add(z.id);let e=zombieModels.get(z.id);
       if(!e){const model=new T.Group(),coat=mats[z.kind];scene.add(model);model.position.set(z.x,0,z.z);
@@ -132,7 +138,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   const builtMaterial=material(0x936c45),tableMaterial=material(0x795334),barMaterial=new T.MeshBasicMaterial({color:0x9bc56b});
   const validGhost=new T.MeshBasicMaterial({color:0x8fe28d,transparent:true,opacity:.38,depthWrite:false}),invalidGhost=new T.MeshBasicMaterial({color:0xe77d71,transparent:true,opacity:.38,depthWrite:false});
   let ghost:T.Group|null=null,ghostKey='',buildKind:StructureKind|null=null,buildRotation:0|1=0,buildMessage='';
-  function destroyModel(model:T.Group){scene.remove(model);model.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});}
+  function destroyModel(model:T.Group){scene.remove(model);}
   function removeBuilt(id:string){const e=builtModels.get(id);if(!e)return;destroyModel(e.model);for(const mesh of e.solid){const i=blockers.indexOf(mesh);if(i>=0)blockers.splice(i,1);}builtModels.delete(id);}
   function syncStructures(items:StructureView[]){
     const seen=new Set<string>();for(const s of items){seen.add(s.id);let entry=builtModels.get(s.id);
@@ -179,17 +185,20 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
   function pointerMove(e:PointerEvent){if(dragging&&e.pointerId===pointer)yaw-=e.movementX*.006;}
   function pointerEnd(e:PointerEvent){if(e.pointerId===pointer){dragging=false;pointer=-1;}}
   function resize(){const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  function applyQuality(){renderer.setPixelRatio(pixelRatio(quality.level,window.devicePixelRatio));renderer.shadowMap.enabled=PROFILES[quality.level].shadows;camera.far=PROFILES[quality.level].fogDay+18;scene.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial)o.material.needsUpdate=true;});resize();}
+  function setQuality(value:Quality){quality.select(value);applyQuality();}
   const observer=new ResizeObserver(resize);observer.observe(host);resize();
-  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);canvas.addEventListener('blur',clear);canvas.addEventListener('pointerdown',pointerDown);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointerup',pointerEnd);canvas.addEventListener('pointercancel',pointerEnd);canvas.addEventListener('lostpointercapture',pointerEnd);
-  const contextLost=(e:Event)=>{e.preventDefault();clear();cancelAnimationFrame(frame);onError('Graphics context lost. Reload the page to restart.');};canvas.addEventListener('webglcontextlost',contextLost);
-  const target=new T.Vector3(),desired=new T.Vector3(),ray=new T.Raycaster();
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',visibility);canvas.addEventListener('blur',clear);canvas.addEventListener('pointerdown',pointerDown);canvas.addEventListener('pointermove',pointerMove);canvas.addEventListener('pointerup',pointerEnd);canvas.addEventListener('pointercancel',pointerEnd);canvas.addEventListener('lostpointercapture',pointerEnd);
+  let lost=false;
+  function visibility(){clear();quality.resetSamples();cancelAnimationFrame(frame);if(!document.hidden&&!disposed&&!lost){last=performance.now();frame=requestAnimationFrame(tick);}}
+  const contextLost=(e:Event)=>{e.preventDefault();lost=true;clear();cancelAnimationFrame(frame);onError('Graphics context lost. Reload the page to restart.');};canvas.addEventListener('webglcontextlost',contextLost);
+  const target=new T.Vector3(),desired=new T.Vector3(),offset=new T.Vector3(),direction=new T.Vector3(),ray=new T.Raycaster();
   scene.updateMatrixWorld(true);
-  function tick(now:number){if(disposed)return;const dt=Math.min(Math.max((now-last)/1000,0),.05);last=now;
+  function tick(now:number){if(disposed||lost||document.hidden)return;const frameMs=now-last;const dt=Math.min(Math.max(frameMs/1000,0),.1);last=now;if(quality.sample(frameMs))applyQuality();
     yaw+=(Number(pressed('KeyQ'))-Number(pressed('KeyE')))*dt*1.8;
     const dir=movement(Number(pressed('KeyW','ArrowUp'))-Number(pressed('KeyS','ArrowDown')),Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft')),yaw);
     let sprint=pressed('ShiftLeft','ShiftRight'),moving=false;
-    if(local){session.send({...dir,sprint});local.tick(dt*1000);}else if(now-lastSent>=50&&!session.isClosed()){session.send({...dir,sprint});lastSent=now;}
-    sync();
+    if(local){session.send({...dir,sprint});if(local.tick(dt*1000))sync();}else{if(now-lastSent>=50&&!session.isClosed()){session.send({...dir,sprint});lastSent=now;}sync();}
     const run=campaignNow().run;
     if(lastRun&&run!==lastRun){clear();buildKind=null;buildMessage='';recruitMessage='';yaw=0;gait=0;
       for(const id of others.keys())removeOther(id);for(const id of npcModels.keys())removeOther(id,npcModels);for(const id of zombieModels.keys())removeZombie(id);for(const id of builtModels.keys())removeBuilt(id);for(const model of lootModels.values())scene.remove(model);lootModels.clear();}
@@ -208,7 +217,7 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
       if(!hasSpawn){moving=false;sprint=false;}
     const light=daylight(clockNow());
     sky.copy(nightSky).lerp(daySky,light);scene.background=sky;
-    if(scene.fog instanceof T.Fog){scene.fog.color.copy(sky);scene.fog.near=12+21*light;scene.fog.far=40+52*light;}
+    if(scene.fog instanceof T.Fog){scene.fog.color.copy(sky);const p=PROFILES[quality.level];scene.fog.far=p.fogNight+(p.fogDay-p.fogNight)*light;scene.fog.near=Math.min(12+21*light,scene.fog.far*.6);}
     ambient.intensity=.55+1.55*light;sun.intensity=.15+2.55*light;
     syncRecruits(recruitsNow(),active()?dt:0);syncZombies(zombieNow(),active()?dt:0);syncStructures(structuresNow());syncGhost();
     const visibleLoot=lootNow();syncLoot(visibleLoot,now);
@@ -217,11 +226,11 @@ export function startGame(host:HTMLDivElement,onState:(s:Snapshot)=>void,onError
     legs.forEach((l,i)=>l.rotation.x=Math.sin(gait)*(i===0?1:-1)*.48);arms.forEach((a,i)=>a.rotation.x=Math.sin(gait)*(i===0?-1:1)*.36);
     if(attackCooldown>WEAPONS[equipped].cooldown*.65&&vitals.health>0)arms[1].rotation.x=-1.2;
     target.set(position.x,1.45,position.z);desired.set(position.x+Math.sin(yaw)*7.2,4.9,position.z+Math.cos(yaw)*7.2);
-    const offset=desired.clone().sub(target);ray.set(target,offset.clone().normalize());ray.far=offset.length();const hit=ray.intersectObjects(blockers,false)[0];if(hit)desired.copy(target).addScaledVector(ray.ray.direction,Math.max(.6,hit.distance-.4));
+    offset.copy(desired).sub(target);ray.set(target,direction.copy(offset).normalize());ray.far=offset.length();const hit=ray.intersectObjects(blockers,false)[0];if(hit)desired.copy(target).addScaledVector(ray.ray.direction,Math.max(.6,hit.distance-.4));
     camera.position.copy(desired);camera.lookAt(target);renderer.render(scene,camera);
-    if(now-report>100){onState({x:position.x,z:position.z,moving,sprinting:moving&&sprint,inventory:bagNow(),vitals:{...vitals},nearby:!canAct()?undefined:nearestLoot(position,visibleLoot,obstaclesNow()),...combatSnapshot()});report=now;}
+    if(now-report>100){onState({x:position.x,z:position.z,moving,sprinting:moving&&sprint,inventory:bagNow(),vitals:{...vitals},nearby:!canAct()?undefined:nearestLoot(position,visibleLoot,obstaclesNow()),...combatSnapshot(),graphics:{preset:quality.preset,level:quality.level,fps:quality.fps,drawCalls:renderer.info.render.calls}});report=now;}
     frame=requestAnimationFrame(tick);
   }
   frame=requestAnimationFrame(tick);
-  return {reset,restart,save:()=>session.save(),saveResult:()=>session.saveResult(),achievements:()=>session.getWorld()?.achievements??[],drop,consume,equip,attack,selectBuild,rotateBuild,build,repair,recruit,command,transfer,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();clear();if(local)void local.leave();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);canvas.removeEventListener('blur',clear);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerEnd);canvas.removeEventListener('pointercancel',pointerEnd);canvas.removeEventListener('lostpointercapture',pointerEnd);canvas.removeEventListener('webglcontextlost',contextLost);for(const id of others.keys())removeOther(id);for(const id of npcModels.keys())removeOther(id,npcModels);for(const id of zombieModels.keys())removeZombie(id);for(const id of builtModels.keys())removeBuilt(id);if(ghost)destroyModel(ghost);builtMaterial.dispose();tableMaterial.dispose();barMaterial.dispose();validGhost.dispose();invalidGhost.dispose();healthMat.dispose();for(const model of lootModels.values())scene.remove(model);lootModels.clear();lootGeometry.dispose();markerGeometry.dispose();Object.values(lootMaterials).forEach(m=>m.dispose());markerMaterial.dispose();scene.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});Object.values(mats).forEach(m=>m.dispose());sun.shadow.map?.dispose();renderer.dispose();canvas.remove();}};
+  return {setQuality,focus:()=>canvas.focus({preventScroll:true}),reset,restart,save:()=>session.save(),saveResult:()=>session.saveResult(),achievements:()=>session.getWorld()?.achievements??[],drop,consume,equip,attack,selectBuild,rotateBuild,build,repair,recruit,command,transfer,dispose(){disposed=true;cancelAnimationFrame(frame);observer.disconnect();clear();if(local)void local.leave();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',visibility);canvas.removeEventListener('blur',clear);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerup',pointerEnd);canvas.removeEventListener('pointercancel',pointerEnd);canvas.removeEventListener('lostpointercapture',pointerEnd);canvas.removeEventListener('webglcontextlost',contextLost);for(const id of others.keys())removeOther(id);for(const id of npcModels.keys())removeOther(id,npcModels);for(const id of zombieModels.keys())removeZombie(id);for(const id of builtModels.keys())removeBuilt(id);if(ghost)destroyModel(ghost);builtMaterial.dispose();tableMaterial.dispose();barMaterial.dispose();validGhost.dispose();invalidGhost.dispose();healthMat.dispose();for(const model of lootModels.values())scene.remove(model);lootModels.clear();lootGeometry.dispose();markerGeometry.dispose();Object.values(lootMaterials).forEach(m=>m.dispose());markerMaterial.dispose();const remainingGeometry=new Set<T.BufferGeometry>(boxes.values());scene.traverse(o=>{if(o instanceof T.Mesh)remainingGeometry.add(o.geometry);});remainingGeometry.forEach(g=>g.dispose());boxes.clear();Object.values(mats).forEach(m=>m.dispose());sun.shadow.map?.dispose();renderer.dispose();canvas.remove();}};
 }

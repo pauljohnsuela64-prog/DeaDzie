@@ -2,11 +2,11 @@
 
 Cooperative browser-based low-poly 3D zombie survival game. Start with nothing, scavenge in daylight, defend at night, and survive 100 days together.
 
-**Current milestone: Phase 09 — survival campaign (acceptance pending).** Explore, loot, manage survival needs and fight Walkers and Runners with friends.
+**Current milestone: Phase 11 — playable prototype (acceptance pending).** Explore, loot, manage survival needs and fight Walkers and Runners with friends.
 
 ## Local setup
 
-Node.js 24 recommended (22.12+ supported). From repository root, run `npm ci` and `npm run verify` using the existing merged lockfile. Phase 09 does not change dependencies. After verification, open two terminals:
+Node.js 24 recommended (22.12+ supported). From repository root, run `npm ci` and `npm run verify` using the existing merged lockfile. Phase 11 does not change dependencies. After verification, open two terminals:
 
 ```sh
 npm run dev:server
@@ -18,7 +18,7 @@ npm run dev
 
 Open http://127.0.0.1:5173 in two tabs/windows. Create a private room, then join using its case-sensitive code. Offline practice does not require the server. Health: http://127.0.0.1:5173/health. Production test: stop Vite dev, `npm run build` and `npm run preview` (leave the game server running).
 
-WASD/arrows move; Shift sprints; Q/E or mouse drag orbits camera; click the scene to focus. F picks up the nearest reachable loot; use Drop in the inventory to drop one unit. Use Eat or Drink for bread or water. Equip a collected weapon, press Space (or Attack) to strike the nearest visible zombie within range; shotgun shots consume shells. R/reset only relocates a living offline character and keeps inventory and vitals. Dead players spectate while teammates survive. If all players die, the room resets after eight seconds. Victory freezes gameplay until an eligible member starts a new run. Four players maximum. Rooms are ephemeral, local-only by default, without authentication or public deployment. WebGL 2 required.
+WASD/arrows move; Shift sprints; Q/E or mouse drag orbits camera; click the scene to focus. F picks up the nearest reachable loot; use Drop in the inventory to drop one unit. Use Eat or Drink for bread or water. Equip a collected weapon, press Space (or Attack) to strike the nearest visible zombie within range; shotgun shots consume shells. R/reset only relocates a living offline character and keeps inventory and vitals. Dead players spectate while teammates survive. If all players die, the room resets after eight seconds. Victory freezes gameplay until an eligible member starts a new run. Four players maximum. Rooms are local-only by default; versioned checkpoints and private resume credentials support restoration. Public deployment and account authentication are not implemented. WebGL 2 required.
 
 Select a construction recipe, rotate the preview with T and build with B. Place a crafting table first, then build walls, barricades and a shelter near it. Repair damaged structures with wood.
 
@@ -58,3 +58,7 @@ Default: three completed day/night cycles (30 simulation minutes). The server ac
 ## Phase 10 — Persistence
 
 See [Phase 10](docs/PHASE_10.md) for storage paths, resume credentials, validation, testing and limitations. Existing dependencies and lockfile are unchanged.
+
+## Phase 11 — Optimization
+
+Choose Auto, Low, Balanced or High graphics in the game. Inventory and construction controls are below the viewport; use Focus game to return keyboard control to the scene. See [Phase 11](docs/PHASE_11.md) for verification and performance measurement.

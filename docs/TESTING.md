@@ -55,3 +55,7 @@ Run `npm ci && npm run verify && npm audit`. Expected 129 foundation/simulation 
 ## Phase 10 — Persistence
 
 See [Phase 10](PHASE_10.md) for storage paths, resume credentials, validation, testing and limitations. Existing dependencies and lockfile are unchanged.
+
+## Phase 11
+
+Run `npm ci && npm run verify && npm audit`. Expected 154 foundation/simulation tests and six real WebSocket tests. See [Phase 11 acceptance](PHASE_11.md). GPU frame rates and production bundle sizes must be measured on actual hardware; no new dependencies or save-schema changes.

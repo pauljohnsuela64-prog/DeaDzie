@@ -33,3 +33,7 @@ Phase 05: `combat.ts` owns shared zombie simulation, line-of-sight tests, weapon
 ## Phase 10 — Persistence
 
 See [Phase 10](PHASE_10.md) for storage paths, resume credentials, validation, testing and limitations. Existing dependencies and lockfile are unchanged.
+
+## Phase 11
+
+The renderer is loaded asynchronously, as is the multiplayer client SDK on connection. Graphics preferences are independent of world checkpoint schema. Shared box geometry lifetime is scoped to the renderer; dynamic models reuse geometry. HUD rendering is sampled at 10 Hz. The offline adapter runs 50 ms simulation steps and reports whether it advanced; visible rendering does not change server simulation.
