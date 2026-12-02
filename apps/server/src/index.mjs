@@ -14,6 +14,7 @@ class SurvivalRoom extends Room {
     this.onMessage('attack',(client,message)=>{this.world.attack(client.sessionId,message);});
     this.onMessage('build',(client,message)=>{client.send('build-result',this.world.build(client.sessionId,message));});
     this.onMessage('repair',(client,message)=>{client.send('build-result',this.world.repair(client.sessionId,message));});
+    for(const action of ['recruit','command','transfer'])this.onMessage(action,(client,message)=>{client.send('recruit-result',this.world[action](client.sessionId,message));});
     this.onMessage('drop',(client,message)=>{this.world.drop(client.sessionId,message);});
     this.setSimulationInterval(delta=>{
       this.world.tick(delta);
