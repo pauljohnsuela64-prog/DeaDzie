@@ -1,64 +1,34 @@
 
-## Phase 13 — Official release
+## Final release status
 
-Target version: v1.0.0
-Status: Locally accepted; release publication pending.
+Version: v1.0.0
+Status: Completed and published.
+Release date: December 3, 2026.
 
-### Completed
-- Final release candidate branding.
-- Multiplayer message rate limiting.
-- Active room and persistent world limits.
-- Previous-generation checkpoint backups.
-- Explicit checkpoint recovery command.
-- Resting health regeneration.
-- Existing save format compatibility.
-- Same-origin production multiplayer configuration.
-- Caddy reverse proxy configuration.
-- Repeatable simulation benchmark.
-- Production deployment documentation.
-- Release verification checklist.
-- Asset and dependency license documentation.
-- Complete gameplay regression testing.
-
-### Verification
-- Clean dependency installation: Passed.
-- TypeScript checking: Passed.
+### Final verification
 - Foundation and simulation tests: 176/176 passed.
 - WebSocket integration tests: 7/7 passed.
 - Total automated tests: 183/183 passed.
+- Final manual acceptance: 8/8 passed.
+- TypeScript checking: Passed.
 - Production build: Passed.
-- Security audit: 0 vulnerabilities reported.
-- Manual acceptance: 8/8 passed.
+- Security audit: 0 reported vulnerabilities.
+- Pull Request #13: Merged.
+- GitHub Actions CI: Passed.
+- Local main: Synchronized.
+- Version 1.0.0: Published.
 
-### Technical decisions
-- No new npm dependencies introduced.
-- Existing Colyseus 0.17 configuration retained.
-- Existing version 1 world save format retained.
-- Local-first, zero-budget hosting approach.
-- Maximum four players per room.
-- Maximum sixteen active rooms.
-- Maximum 128 persistent worlds.
-- Previous valid checkpoint retained for recovery.
+Merge, CI and final test results confirmed by the
+project owner. The v1.0.0 Git reference and package
+version were independently verified.
 
-### Known limitations
-- Permanent public cloud deployment is not established.
-- Full normal-speed 100-day campaign balancing remains pending.
-- Advanced NPC and zombie pathfinding remains deferred.
-- Cross-device account recovery is not available.
-- Multi-server persistence is not supported.
-- Configured capacity limits are not verified concurrency guarantees.
-- Phase 12 merge and CI were user-confirmed; independent GitHub verification was unavailable.
+### Roadmap completion
+All fourteen development phases are completed.
+Overall progress: 100%.
 
-### Roadmap
-All fourteen development phases have been locally accepted.
-
-### Remaining publication steps
-- Pull Request #13.
-- GitHub Actions CI verification.
-- Merge into main.
-- Git tag v1.0.0.
-- Official GitHub release.
+### Release
+https://github.com/pauljohnsuela64-prog/DeaDzie/releases/tag/v1.0.0
 
 ### Post-release
-Maintenance, bug fixes, gameplay balancing, performance improvements
-and optional permanent public deployment.
+DeaDzie has entered maintenance.
+Permanent public hosting remains a separate milestone.
