@@ -1,11 +1,13 @@
-## 7. Current status and next action
 
-All fourteen development phases have been locally accepted.
+## 7. Final roadmap status
 
-Target release: v1.0.0.
+Status: Completed.
+Development phases: 14/14.
+Overall progress: 100%.
+Initial release: v1.0.0.
 
-Final publication requires successful automated verification,
-GitHub Actions CI, and merging Pull Request #13 into main.
+The original DeaDzie development roadmap is complete.
 
-Future development will focus on maintenance, gameplay balancing,
-performance optimization and permanent public deployment.
+Future work will be managed as post-release maintenance,
+bug fixes, gameplay improvements and optional public
+deployment rather than additional original roadmap phases.
