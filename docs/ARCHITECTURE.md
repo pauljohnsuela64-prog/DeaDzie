@@ -41,3 +41,7 @@ The renderer is loaded asynchronously, as is the multiplayer client SDK on conne
 ## Phase 12 — Content expansion
 
 See [Phase 12](PHASE_12.md) for expanded content, save compatibility, verification and acceptance criteria. The server retains authority over damage, inventories and construction; no new dependencies or message types.
+
+## Phase 13 release candidate
+
+The game still uses one Colyseus process, shared authoritative simulation, per-world JSON checkpoints and browser-local credentials. New per-connection token buckets bound input/action handler calls; server output snapshots retain their normal cadence. A 16-room cap and 128-primary-save cap are provisional limits. Previous valid checkpoints are atomically retained separately, with manual recovery only while the server is stopped. The optional Caddy gateway serves built client assets and proxies matchmaking/WebSocket traffic to the loopback game service. It does not provide authentication; trusted testers only. See [deployment](DEPLOYMENT.md).

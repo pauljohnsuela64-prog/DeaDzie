@@ -9,3 +9,7 @@ All scene geometry, character meshes, materials and UI styling are original prog
 Phase 03 cutaway buildings and colored loot markers are procedural geometry authored in source. No new third-party asset files.
 
 Phase 05 zombie bodies, health bars and held equipment are original procedural placeholder geometry. No external assets introduced.
+
+## Phase 13
+
+No new external art, audio, textures, fonts or npm packages were added. Caddy and cloudflared are optional external executables, not redistributed in this repository. The actual installed dependency license inventory and chosen code license must be reviewed before redistribution; the recovered historical lockfile is not the current merged lockfile.

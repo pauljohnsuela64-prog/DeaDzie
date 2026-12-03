@@ -154,3 +154,16 @@ test('persistent room resumes after process restart with authenticated survivor 
   const ally=await c.joinById(b.roomId,{name:'New ally',token:otherToken});rooms.push(ally);let wally;ally.onMessage('world',v=>wally=v);await waitFor(()=>wally?.players.length===2);assert.deepEqual(wally.inventory,[]);assert.deepEqual(wb.inventory,inventory);
  }finally{await Promise.allSettled(rooms.map(r=>r.leave()));await stop();await rm(dir,{recursive:true,force:true});}
 });
+
+test('release message budget bounds action bursts without starving world snapshots',{timeout:20000},async()=>{
+ const port=await freePort(),child=spawn(process.execPath,['--experimental-strip-types','apps/server/src/index.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:String(port),DEADZIE_CAMPAIGN_DAYS:'100'},stdio:['ignore','pipe','pipe']});let output='';child.stdout.on('data',v=>output+=v);child.stderr.on('data',v=>output+=v);
+ let room;
+ try{
+  await waitFor(()=>output.includes('DEADZIE_READY')||child.exitCode!==null,10000);assert.equal(child.exitCode,null,output);
+  room=await new Client(`http://127.0.0.1:${port}`).create('survival',{name:'Rate test'});let snapshots=0,results=0;room.onMessage('world',()=>snapshots++);room.onMessage('build-result',()=>results++);
+  await waitFor(()=>snapshots>0);const before=snapshots;
+  for(let i=0;i<100;i++)room.send('build',null);
+  await waitFor(()=>results>=24);await delay(250);assert.ok(results<100,'excess actions should not reach world');assert.ok(snapshots>before,'world updates must continue');
+  const counted=results;await delay(1100);room.send('build',null);await waitFor(()=>results>counted);
+ }finally{if(room)await room.leave().catch(()=>{});child.kill();}
+});

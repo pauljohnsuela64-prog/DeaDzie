@@ -1,7 +1,11 @@
 import {parseSave,MAX_SAVE_BYTES,type WorldSave} from '../../../packages/shared/src/persistence.ts';
 const OFFLINE_KEY='deadzie.offline.v1';
 const ONLINE_PREFIX='deadzie.online.v1.';
-export const endpoint=import.meta.env?.VITE_GAME_SERVER||'http://127.0.0.1:2567';
+export function resolveEndpoint(config:unknown, origin?:string):string {
+ if(config==='same-origin'){if(!origin||!/^https?:\/\//.test(origin))throw new Error('Same-origin server requires HTTP(S)');return origin;}
+ return typeof config==='string'&&config.trim()?config.trim():'http://127.0.0.1:2567';
+}
+export const endpoint=resolveEndpoint(import.meta.env?.VITE_GAME_SERVER,typeof location==='undefined'?undefined:location.origin);
 export type OnlineSave={saveId:string;roomCode:string;token:string;name:string;endpoint:string;updatedAt:number};
 export function offlineExists(){try{return localStorage.getItem(OFFLINE_KEY)!==null;}catch{return false;}}
 export function loadOffline():WorldSave{const data=localStorage.getItem(OFFLINE_KEY);if(!data)throw new Error('No offline checkpoint found');return parseSave(data);}

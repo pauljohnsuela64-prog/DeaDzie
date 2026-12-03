@@ -63,3 +63,7 @@ Run `npm ci && npm run verify && npm audit`. Expected 154 foundation/simulation 
 ## Phase 12 — Content expansion
 
 See [Phase 12](PHASE_12.md) for expanded content, save compatibility, verification and acceptance criteria. The server retains authority over damage, inventories and construction; no new dependencies or message types.
+
+## Phase 13 release candidate
+
+Use the real main-derived lockfile: `npm ci && npm run verify && npm audit`. Expected 176 foundation/simulation + 7 live WebSocket tests. Run `node --experimental-strip-types scripts/release-benchmark.mjs` for a repeatable simulation-only benchmark. For full browser, four-player network, backup recovery, normal-speed campaign and optional remote gateway tests, follow [release checklist](RELEASE_CHECKLIST.md). Do not mistake the accelerated 100-day fixture or simulation benchmark for a human playthrough or measured hosting capacity.

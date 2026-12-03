@@ -1,87 +1,64 @@
 
-## Phase 12 — Content expansion
+## Phase 13 — Official release
 
-Status: Locally accepted; publication pending.
+Target version: v1.0.0
+Status: Locally accepted; release publication pending.
 
 ### Completed
-- Five additional consumables: burger, pizza, fruits, cola and beer.
-- Six additional weapons: katana, knife, machete, AK-47, M4 and sniper rifle.
-- Rifle and sniper ammunition.
-- Weapon-specific ammunition validation.
-- Expanded NPC weapon and ammunition transfers.
-- Brute zombie tier.
-- Night Hunter zombie tier.
-- Progressive nighttime reinforcement variety.
-- Spike trap defensive structure.
-- Single-use game mine defensive structure.
-- Automated defensive sentry.
-- Server-authoritative defense damage.
-- Additional crafting recipes.
-- Northwest depot supply location.
-- Northeast checkpoint supply location.
-- Southeast lookout supply location.
-- Twenty-one additional loot caches.
-- Ninety-five initial loot caches in new worlds.
-- Expanded loot replenishment.
-- Updated procedural models and equipment indicators.
-- Multiplayer synchronization of expanded content.
-- Existing checkpoint compatibility.
-- Existing gameplay systems retained.
+- Final release candidate branding.
+- Multiplayer message rate limiting.
+- Active room and persistent world limits.
+- Previous-generation checkpoint backups.
+- Explicit checkpoint recovery command.
+- Resting health regeneration.
+- Existing save format compatibility.
+- Same-origin production multiplayer configuration.
+- Caddy reverse proxy configuration.
+- Repeatable simulation benchmark.
+- Production deployment documentation.
+- Release verification checklist.
+- Asset and dependency license documentation.
+- Complete gameplay regression testing.
 
 ### Verification
 - Clean dependency installation: Passed.
 - TypeScript checking: Passed.
-- Foundation and simulation tests: 168/168 passed.
-- Real WebSocket integration tests: 6/6 passed.
-- Total automated tests: 174/174 passed.
+- Foundation and simulation tests: 176/176 passed.
+- WebSocket integration tests: 7/7 passed.
+- Total automated tests: 183/183 passed.
 - Production build: Passed.
 - Security audit: 0 vulnerabilities reported.
 - Manual acceptance: 8/8 passed.
 
 ### Technical decisions
-- No new dependencies introduced.
+- No new npm dependencies introduced.
 - Existing Colyseus 0.17 configuration retained.
-- Existing world save version retained.
-- Server-authoritative weapons, ammunition and defenses.
-- Maximum twelve nighttime reinforcements.
-- Existing inventory capacity retained.
-- Existing construction limit retained.
-- New supply sites remain within the existing world boundaries.
-- Existing saved worlds retain their original loot caches until reset.
-- Sentries operate without ammunition replenishment.
+- Existing version 1 world save format retained.
+- Local-first, zero-budget hosting approach.
+- Maximum four players per room.
+- Maximum sixteen active rooms.
+- Maximum 128 persistent worlds.
+- Previous valid checkpoint retained for recovery.
 
 ### Known limitations
-- Content balancing remains provisional.
-- Advanced NPC and zombie pathfinding remains pending.
-- Manual aiming remains pending.
-- Sentry ammunition mechanics remain pending.
-- Upgraded barricade variants remain pending.
-- Quantified hardware performance benchmarks remain pending.
-- Full-length 100-day campaign balancing remains pending.
-- Backward compatibility with older game versions is not guaranteed for expanded saves.
-- Phase 11 merge and CI were user-confirmed; independent GitHub verification was unavailable.
+- Permanent public cloud deployment is not established.
+- Full normal-speed 100-day campaign balancing remains pending.
+- Advanced NPC and zombie pathfinding remains deferred.
+- Cross-device account recovery is not available.
+- Multi-server persistence is not supported.
+- Configured capacity limits are not verified concurrency guarantees.
+- Phase 12 merge and CI were user-confirmed; independent GitHub verification was unavailable.
 
-### Pending
-- Pull request review.
+### Roadmap
+All fourteen development phases have been locally accepted.
+
+### Remaining publication steps
+- Pull Request #13.
 - GitHub Actions CI verification.
 - Merge into main.
+- Git tag v1.0.0.
+- Official GitHub release.
 
-## Next phase
-
-Phase 13 — Official release.
-
-Planned features:
-- Final gameplay balancing.
-- Complete regression testing.
-- Multiplayer stability and stress testing.
-- Performance benchmarking.
-- Final security review.
-- Save reliability verification.
-- Production deployment configuration.
-- Zero-cost hosting research.
-- Public multiplayer accessibility.
-- Final user and developer documentation.
-- Asset and dependency license review.
-- Release preparation.
-- GitHub v1.0.0 release.
-- Final roadmap completion.
+### Post-release
+Maintenance, bug fixes, gameplay balancing, performance improvements
+and optional permanent public deployment.

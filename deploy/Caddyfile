@@ -1,0 +1,37 @@
+# Run from repository root. Only the tunnel/proxy is exposed, not the game port.
+{
+    admin off
+    auto_https off
+}
+:8080 {
+    bind 127.0.0.1
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss: ws:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    }
+    @matchmake path /matchmake/*
+    handle @matchmake {
+        request_body {
+            max_size 16KB
+        }
+        header Cache-Control no-store
+        reverse_proxy 127.0.0.1:2567
+    }
+    @ws header Upgrade websocket
+    handle @ws {
+        reverse_proxy 127.0.0.1:2567
+    }
+    handle /health {
+        header Content-Type application/json
+        header Cache-Control no-store
+        respond `{"status":"ok","component":"web-gateway","phase":13}` 200
+    }
+    handle {
+        root * ./dist
+        header Cache-Control no-cache
+        file_server
+    }
+}
